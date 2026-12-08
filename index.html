@@ -161,7 +161,19 @@
       if (window.waConfig.get()) startApp(); else openSetup(false);
 
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+            // Check for a new version whenever the app comes back to the screen.
+            document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); });
+          }).catch(function () {});
+          // A new version took over: reload so every tab shows it (right away if hidden, else next time the app is opened).
+          var hadCtrl = !!navigator.serviceWorker.controller, pending = false;
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadCtrl) { hadCtrl = true; return; }
+            if (document.visibilityState === 'hidden') location.reload(); else pending = true;
+          });
+          document.addEventListener('visibilitychange', function () { if (pending && document.visibilityState === 'hidden') location.reload(); });
+        });
       }
     })();
   </script>

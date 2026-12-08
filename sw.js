@@ -1,7 +1,7 @@
 /* Offline support: keeps the app's own files on the phone.
    Pages load from the network when online (so updates show up right away) and
    from this cache when offline. Calls to the Google Sheet are never cached. */
-var CACHE = 'workouts-v9';
+var CACHE = 'workouts-v10';
 var FILES = [
   './',
   'index.html',
@@ -16,7 +16,7 @@ var FILES = [
 ];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
@@ -31,7 +31,8 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req).then(function (res) {
+    // no-cache: always ask the server, so a phone never shows a page older than the last update.
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(req, copy); });
