@@ -274,6 +274,13 @@
     color: #ffffff;
   }
 
+  .cal-day { position: relative; }
+  .cal-day.recovery:not(.workout) { background: rgba(143, 123, 255, 0.2); border-color: #8f7bff; color: #ffffff; }
+  .cal-day.recovery.sched:not(.workout) { background: transparent; border-style: dashed; }
+  .rec-dot { position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: #8f7bff; }
+  .cal-day.sched .rec-dot { background: transparent; border: 1.5px solid #8f7bff; width: 5px; height: 5px; }
+  .cal-legend { flex-wrap: wrap;
+  }
   .cal-legend {
     display: flex;
     gap: 14px;

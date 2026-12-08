@@ -284,6 +284,13 @@
     color: #ffffff;
   }
 
+  .cal-day { position: relative; }
+  .cal-day.recovery:not(.workout) { background: rgba(143, 123, 255, 0.2); border-color: #8f7bff; color: #ffffff; }
+  .cal-day.recovery.sched:not(.workout) { background: transparent; border-style: dashed; }
+  .rec-dot { position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: #8f7bff; }
+  .cal-day.sched .rec-dot { background: transparent; border: 1.5px solid #8f7bff; width: 5px; height: 5px; }
+  .cal-legend { flex-wrap: wrap;
+  }
   .cal-legend {
     display: flex;
     gap: 14px;
@@ -672,7 +679,7 @@
         if (!cell.day) {
           grid += '<div class="cal-day empty"></div>';
         } else {
-          grid += '<div class="cal-day' + (cell.workout ? ' workout' : '') + '">' + esc(cell.day) + '</div>';
+          grid += '<div class="cal-day' + (cell.workout ? ' workout' : '') + (cell.recovery ? ' recovery' + (cell.recoveryScheduled ? ' sched' : '') : '') + '"' + (cell.recovery ? ' title="' + esc(cell.recovery + (cell.recoveryScheduled ? ' (scheduled)' : '')) + '"' : '') + '>' + esc(cell.day) + (cell.recovery ? '<i class="rec-dot"></i>' : '') + '</div>';
         }
       });
     });
@@ -683,6 +690,7 @@
         '<div class="cal-legend">' +
           '<span><span class="dot" style="background:#ff9f43;"></span>Workout Day</span>' +
           '<span><span class="dot" style="background:#1a2029;border:1px solid #232b36;"></span>Rest Day</span>' +
+          '<span><span class="dot" style="background:#8f7bff;"></span>Massage / Chiro</span>' +
         '</div>' +
       '</div>'
     );
