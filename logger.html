@@ -569,6 +569,23 @@
     html body .stepper-bar { gap: 2px; }
     html body .step-btn { width: 44px; flex: none; }
     html body .step-val { font-size: 21px; letter-spacing: -0.5px; }
+    html body .rest-bar-bg { display: none; }
+    html body .rest-left { display: flex; align-items: center; gap: 12px; }
+    html body .rest-ring { width: 54px; height: 54px; transform: rotate(-90deg); flex: none; }
+    html body .rr-bg { fill: none; stroke: #232b36; stroke-width: 4; }
+    html body .rr-fg { fill: none; stroke: var(--amber); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear; }
+    html body .rest-dock.done .rr-fg { stroke: var(--green); }
+    html body .rest-dock { background: rgba(18, 22, 29, 0.92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top-width: 1px; }
+    html body .rest-dock.done { background: rgba(12, 34, 22, 0.92); }
+    html body .card.collapsed { padding-top: 12px; padding-bottom: 12px; cursor: pointer; opacity: 0.78; }
+    html body .card.collapsed .card-head { margin-bottom: 0; }
+    html body .ok-dot { display: inline-grid; place-content: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--green); color: #000; font-size: 12px; font-weight: 900; vertical-align: 2px; }
+    html body .card.current { border-color: rgba(43, 212, 125, 0.55); box-shadow: 0 0 0 1px rgba(43, 212, 125, 0.25), 0 8px 28px rgba(43, 212, 125, 0.08); }
+    html body .collapse-btn { float: right; margin: -4px 0 6px 8px; }
+    html body .wc-card.wc-folded .wc-item { display: none; }
+    html body .wc-card.wc-all .wc-title { cursor: pointer; }
+    html body .wc-card.wc-folded .wc-title::after { content: ' \2713  Done \00B7  tap to open'; color: var(--green); font-size: 13px; font-weight: 700; }
+    html body .wc-card.wc-folded { opacity: 0.78; }
     html body .wc-tm.run { box-shadow: 0 0 0 4px rgba(43, 212, 125, 0.18), 0 0 18px rgba(43, 212, 125, 0.35); }
   </style>
 </head>
@@ -609,9 +626,12 @@
     <div class="rest-inner">
       <div class="rest-bar-bg"><div id="restBarFill" class="rest-bar-fill"></div></div>
       <div class="rest-row">
-        <div>
-          <div id="restTime" class="rest-time">02:15</div>
-          <div id="restSub" class="rest-sub">Rest timer</div>
+        <div class="rest-left">
+          <svg class="rest-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="rr-bg" cx="22" cy="22" r="19"></circle><circle id="restRing" class="rr-fg" cx="22" cy="22" r="19" pathLength="100"></circle></svg>
+          <div>
+            <div id="restTime" class="rest-time">02:15</div>
+            <div id="restSub" class="rest-sub">Rest timer</div>
+          </div>
         </div>
         <div class="rest-btns">
           <button class="rest-btn" onclick="adjustRest(-15)">-15s</button>
@@ -995,6 +1015,15 @@
         }).join('') + '</div>';
       }
 
+      var firstOpen = -1;
+      for (var fi = 0; fi < state.exercises.length; fi++) { var fe = state.exercises[fi]; if (state.sets.filter(function(s) { return s.exercise === fe.name; }).length < fe.targetSets) { firstOpen = fi; break; } }
+      if (isComplete && !ex.showExtra && !ex.expanded && !state.locked) {
+        return '<div class="card complete collapsed" onclick="toggleExpand(' + idx + ')">' +
+          '<div class="card-head"><div><div class="ex-name"><span class="ok-dot">&#10003;</span>' + escapeHtml(ex.name) + '</div>' +
+          '<div class="ex-target">' + logged.map(function(s) { return s.weight + '&times;' + s.reps; }).join(' &middot; ') + '</div></div>' +
+          '<div class="ex-badges"><span class="set-count">' + doneCount + ' / ' + ex.targetSets + ' sets</span></div></div></div>';
+      }
+
       var controlsHtml = '';
       if (showControls) {
         controlsHtml =
@@ -1022,7 +1051,8 @@
       }
 
       return (
-        '<div class="card' + (isComplete ? ' complete' : '') + '">' +
+        '<div class="card' + (isComplete ? ' complete' : '') + (idx === firstOpen && !state.locked ? ' current' : '') + '">' +
+          (isComplete && ex.expanded && !state.locked ? '<button class="ghost-btn collapse-btn" onclick="toggleExpand(' + idx + ')">Collapse</button>' : '') +
           '<div class="card-head">' +
             '<div>' +
               '<div class="ex-name">' + escapeHtml(ex.name) + '</div>' +
@@ -1046,6 +1076,30 @@
         '</div>'
       );
     }
+
+    function toggleExpand(idx) {
+      var ex = state.exercises[idx]; if (!ex) return;
+      ex.expanded = !ex.expanded;
+      renderAll();
+    }
+
+    // Warm-up / cool-down cards fold up once every item is checked; tap the title to open again.
+    function wcFold() {
+      document.querySelectorAll('.wc-card').forEach(function(card) {
+        var bx = card.querySelectorAll('.wc-item input'); if (!bx.length) return;
+        var all = Array.prototype.every.call(bx, function(b) { return b.checked; });
+        card.classList.toggle('wc-folded', all && card.dataset.open !== '1');
+        card.classList.toggle('wc-all', all);
+        if (!all) card.dataset.open = '';
+      });
+    }
+    document.addEventListener('change', function(e) { if (e.target && e.target.closest && e.target.closest('.wc-item')) setTimeout(wcFold, 400); }, true);
+    document.addEventListener('click', function(e) {
+      var t = e.target && e.target.closest && e.target.closest('.wc-title'); if (!t) return;
+      var card = t.closest('.wc-card'); if (!card || !card.classList.contains('wc-all')) return;
+      card.dataset.open = card.dataset.open === '1' ? '' : '1'; wcFold();
+    });
+    window.addEventListener('load', function() { setTimeout(wcFold, 0); setTimeout(wcFold, 2500); });
 
     function renderFinishCard() {
       if (state.locked) return renderLockedCard();
@@ -1419,6 +1473,7 @@
       var pct = state.restTotalSec > 0 ? Math.max(0, Math.min(100, (remMs / (state.restTotalSec * 1000)) * 100)) : 0;
 
       document.getElementById('restBarFill').style.width = pct + '%';
+      var ringEl = document.getElementById('restRing'); if (ringEl) ringEl.style.strokeDashoffset = String(100 - pct);
       document.getElementById('restTime').textContent = remSec > 0 ? formatMMSS(remSec) : 'GO!';
       document.getElementById('restSub').textContent = remSec > 0 ? ('Rest • ' + state.restLabel) : ('Rest over • Start next set');
       document.getElementById('restSkipBtn').textContent = remSec > 0 ? 'Skip' : 'Done';
