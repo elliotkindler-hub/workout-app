@@ -11,23 +11,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#0b0e14" />
+  <meta name="theme-color" content="#000000" />
   <title>Workout Logger</title>
   <style>
     :root {
-      --bg: #0b0e14;
-      --card: #141923;
-      --card-border: #232c3d;
-      --surface: #1c2433;
-      --surface-active: #273246;
-      --text: #f3f5f8;
-      --muted: #9aa6ba;
-      --green: #22c55e;
-      --green-dark: #15803d;
-      --blue: #3b82f6;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --radius: 16px;
+      --bg: #000000;
+      --card: #12161d;
+      --card-border: #232b36;
+      --surface: #1a2029;
+      --surface-active: #232b36;
+      --text: #f4f6f8;
+      --muted: #8a94a3;
+      --green: #2bd47d;
+      --green-dark: #1a9e5b;
+      --blue: #3aa0ff;
+      --amber: #ff9f43;
+      --red: #ff4d4f;
+      --radius: 18px;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -51,7 +51,7 @@
     #restFlash {
       position: fixed;
       inset: 0;
-      background: rgba(34, 197, 94, 0.28);
+      background: rgba(43, 212, 125, 0.28);
       pointer-events: none;
       opacity: 0;
       z-index: 999;
@@ -64,7 +64,7 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(11, 14, 20, 0.94);
+      background: rgba(0, 0, 0, 0.94);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--card-border);
@@ -132,9 +132,9 @@
       color: var(--muted);
       border: 1px solid var(--card-border);
     }
-    .pill.deload { background: rgba(245, 158, 11, 0.16); color: var(--amber); border-color: rgba(245, 158, 11, 0.4); }
-    .pill.awake { background: rgba(34, 197, 94, 0.14); color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
-    .pill.offline { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+    .pill.deload { background: rgba(255, 159, 67, 0.16); color: var(--amber); border-color: rgba(255, 159, 67, 0.4); }
+    .pill.awake { background: rgba(43, 212, 125, 0.14); color: var(--green); border-color: rgba(43, 212, 125, 0.35); }
+    .pill.offline { background: rgba(255, 77, 79, 0.16); color: #fca5a5; border-color: rgba(255, 77, 79, 0.4); }
 
     .session-select {
       margin-left: auto;
@@ -165,9 +165,9 @@
       display: none;
     }
     .banner.show { display: block; }
-    .banner.warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
-    .banner.ok { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.45); color: #bbf7d0; }
-    .banner.err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .banner.warn { background: rgba(255, 159, 67, 0.15); border: 1px solid rgba(255, 159, 67, 0.45); color: #fde68a; }
+    .banner.ok { background: rgba(43, 212, 125, 0.15); border: 1px solid rgba(43, 212, 125, 0.45); color: #bbf7d0; }
+    .banner.err { background: rgba(255, 77, 79, 0.15); border: 1px solid rgba(255, 77, 79, 0.45); color: #fecaca; }
 
     .banner-actions {
       display: flex;
@@ -195,7 +195,7 @@
     }
 
     .card.complete {
-      border-color: rgba(34, 197, 94, 0.45);
+      border-color: rgba(43, 212, 125, 0.45);
     }
 
     .card-head {
@@ -230,11 +230,11 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 6px;
-      background: rgba(59, 130, 246, 0.16);
+      background: rgba(58, 160, 255, 0.16);
       color: #93c5fd;
     }
     .rest-tag.compound {
-      background: rgba(245, 158, 11, 0.16);
+      background: rgba(255, 159, 67, 0.16);
       color: #fcd34d;
     }
 
@@ -257,8 +257,8 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(34, 197, 94, 0.38);
+      background: rgba(43, 212, 125, 0.14);
+      border: 1px solid rgba(43, 212, 125, 0.38);
       color: #dcfce7;
       border-radius: 10px;
       padding: 6px 10px;
@@ -361,7 +361,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
+      box-shadow: 0 4px 14px rgba(43, 212, 125, 0.25);
     }
     .log-btn:active { background: #16a34a; transform: scale(0.985); }
 
@@ -429,8 +429,8 @@
       cursor: pointer;
     }
     .toggle-btn.on {
-      background: rgba(34, 197, 94, 0.16);
-      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(43, 212, 125, 0.16);
+      border-color: rgba(43, 212, 125, 0.5);
       color: #bbf7d0;
     }
 
@@ -474,7 +474,7 @@
       right: 0;
       bottom: 0;
       z-index: 80;
-      background: #111827;
+      background: #12161d;
       border-top: 2px solid var(--amber);
       padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
       transform: translateY(120%);
@@ -491,7 +491,7 @@
 
     .rest-bar-bg {
       height: 5px;
-      background: #273246;
+      background: #232b36;
       border-radius: 99px;
       overflow: hidden;
       margin-bottom: 8px;
@@ -534,20 +534,20 @@
       min-height: 44px;
       padding: 0 12px;
       border-radius: 10px;
-      border: 1px solid #374151;
-      background: #1f2937;
+      border: 1px solid #2c3542;
+      background: #1a2029;
       color: var(--text);
       font-size: 14px;
       font-weight: 800;
       cursor: pointer;
     }
-    .rest-btn.skip { background: var(--amber); color: #111827; border-color: var(--amber); }
+    .rest-btn.skip { background: var(--amber); color: #12161d; border-color: var(--amber); }
     .rest-dock.done .rest-btn.skip { background: var(--green); border-color: var(--green); color: #052e16; }
 
     /* Effort rating (RIR) after each set */
     .rir-row { display: none; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .rir-q { font-size: 12px; color: var(--muted); margin-right: 2px; }
-    .rir-btn { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #374151; background: #1f2937; color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; }
+    .rir-btn { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #2c3542; background: #1a2029; color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; }
     .chip-rir { font-size: 11px; font-weight: 700; color: #86efac; opacity: 0.85; }
 
     /* Locked (logged) session */
@@ -562,6 +562,19 @@
       color: var(--muted);
       font-size: 16px;
     }
+    /* Design layer: same look as the Today tab (black, green accent, tabular numbers, custom checks) */
+    body { font-variant-numeric: tabular-nums; }
+    html body input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin: 2px 0 0; flex: none; border-radius: 8px; border: 2px solid #2c3542; background: var(--surface); display: inline-grid; place-content: center; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; }
+    html body input[type=checkbox]::after { content: ''; width: 11px; height: 6px; border-left: 3px solid #000; border-bottom: 3px solid #000; transform: translate(0, -1px) rotate(-45deg) scale(0); transition: transform .15s; }
+    html body input[type=checkbox]:checked { background: var(--green); border-color: var(--green); box-shadow: 0 0 0 4px rgba(43, 212, 125, 0.15); }
+    html body input[type=checkbox]:checked::after { transform: translate(0, -1px) rotate(-45deg) scale(1); }
+    html body .wc-item em { font-style: normal; color: #6b7684; }
+    html body .wc-title { letter-spacing: -0.2px; }
+    html body .wc-tm { border-radius: 999px; font-variant-numeric: tabular-nums; }
+    html body .stepper-bar { gap: 2px; }
+    html body .step-btn { width: 44px; flex: none; }
+    html body .step-val { font-size: 21px; letter-spacing: -0.5px; }
+    html body .wc-tm.run { box-shadow: 0 0 0 4px rgba(43, 212, 125, 0.18), 0 0 18px rgba(43, 212, 125, 0.35); }
   </style>
 </head>
 <body>
