@@ -56,6 +56,9 @@
     .guidance { margin-top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
     .strip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; margin-top: 14px; align-items: end; height: 44px; }
     .strip i { display: block; border-radius: 3px; min-height: 4px; }
+    .vstrip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; margin-top: 4px; height: 16px; }
+    .vstrip span { display: grid; place-content: center; font-size: 10px; font-weight: 800; color: var(--purple); }
+    .vstrip span:not(:empty) { background: rgba(143, 123, 255, 0.16); border-radius: 4px; }
     .strip-cap { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 4px; }
     /* Next workout */
     .wk-title { font-size: 22px; font-weight: 800; margin: 6px 0 2px; }
@@ -120,7 +123,7 @@
       function sign(n, dp) { if (n == null || isNaN(n)) return '—'; var s = Math.abs(n).toFixed(dp == null ? 1 : dp); return (n > 0 ? '+' : n < 0 ? '−' : '') + s; }
       function daysBetween(a, b) { return Math.round((d(b) - d(a)) / 86400000); }
 
-      function recoveryCard(r, hist) {
+      function recoveryCard(r, hist, visits) {
         if (!r) return '<div class="card"><div class="label">Recovery</div><div class="empty">No WHOOP data yet today.</div></div>';
         var zone = String(r.zone || zoneOf(r.rec) || '').toUpperCase();
         var col = zc(zone), pct = Math.max(0, Math.min(100, r.rec || 0));
@@ -136,6 +139,9 @@
           var z = h.zone || zoneOf(h.rec);
           return '<i title="' + esc(h.date) + ' ' + (h.rec == null ? '' : h.rec + '%') + '" style="height:' + Math.max(8, (h.rec || 0) / maxRec * 100) + '%;background:' + zc(z) + ';opacity:' + (h.date === r.date ? 1 : 0.75) + '"></i>';
         }).join('');
+        var vmap = {}; (visits || []).forEach(function (v) { vmap[v.date] = (vmap[v.date] ? vmap[v.date] + ' + ' : '') + v.type; });
+        var hasV = (hist || []).some(function (h) { return vmap[h.date]; });
+        var vstrip = hasV ? '<div class="vstrip">' + (hist || []).map(function (h) { var t = vmap[h.date]; return '<span title="' + esc(h.date + ' ' + (t || '')) + '">' + (t ? esc(t.split(' + ').map(function (x) { return x.charAt(0); }).join('')) : '') + '</span>'; }).join('') + '</div>' : '';
         return '<div class="card">' +
           '<div class="between"><span class="label">Recovery</span><span class="sub">' + esc(fmtDay(r.date)) + '</span></div>' +
           '<div class="row" style="margin-top:10px">' +
@@ -149,7 +155,7 @@
             '</div>' +
           '</div>' +
           (gWord ? '<div class="guidance"><span class="pill" style="background:rgba(255,255,255,0.06);color:' + gCol + '">● ' + gWord + '</span><div class="sub">' + esc(gText) + (r.flags ? ' · ' + esc(r.flags) : '') + '</div></div>' : '') +
-          '<div class="strip">' + strip + '</div><div class="strip-cap"><span>14 days ago</span><span>Today</span></div>' +
+          '<div class="strip">' + strip + '</div>' + vstrip + '<div class="strip-cap"><span>14 days ago</span>' + (hasV ? '<span>M massage · C chiro</span>' : '') + '<span>Today</span></div>' +
         '</div>';
       }
 
@@ -303,7 +309,7 @@
         var t = new Date(data.generatedAt);
         $('updated').textContent = 'Updated ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
         $('app').innerHTML =
-          recoveryCard(data.readiness, data.recoveryHistory) +
+          recoveryCard(data.readiness, data.recoveryHistory, data.recoveryVisits) +
           nextCard(data.nextWorkout, data.today) +
           weightCard(data.weight, data.today) +
           setsCard(data.weeks, data.thisWeek, data.setsRange || { low: 10, high: 20 }) +
