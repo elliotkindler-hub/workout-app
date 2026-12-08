@@ -636,13 +636,15 @@
     /* ==================== INIT ==================== */
     window.addEventListener('load', function() {
       updateNetStatus();
-      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); });
+      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); uploadPendingPayload(); });
       window.addEventListener('offline', updateNetStatus);
       document.addEventListener('visibilitychange', handleVisibilityChange);
       // Any tap re-primes the timer sound so iPhone Safari lets it play later without a tap.
       document.addEventListener('touchend', primeOnAnyTap, true);
       document.addEventListener('click', primeOnAnyTap, true);
       getChimeEl();
+      // Offline-saved workout: send it to the Sheet automatically once the app is open with signal.
+      setTimeout(function() { if (navigator.onLine && readJson(PENDING_KEY)) uploadPendingPayload(); }, 1500);
 
       renderPendingBanner();
       loadSessionFromServer(null);
