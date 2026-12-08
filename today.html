@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <script src="api.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Today</title>
+  <style>
+    :root {
+      --bg: #000;
+      --card: #12161d;
+      --card2: #1a2029;
+      --line: #232b36;
+      --text: #f4f6f8;
+      --muted: #8a94a3;
+      --faint: #5b6574;
+      --green: #2bd47d;
+      --yellow: #ffcc00;
+      --red: #ff4d4f;
+      --blue: #3aa0ff;
+      --purple: #8f7bff;
+      --amber: #ff9f43;
+      --r: 18px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    body { padding: 14px 14px 28px; }
+    .num { font-variant-numeric: tabular-nums; }
+    header { display: flex; align-items: flex-end; justify-content: space-between; margin: 6px 2px 14px; }
+    header h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; margin: 0; }
+    header .date { color: var(--muted); font-size: 15px; font-weight: 600; margin-top: 2px; }
+    .refresh { background: var(--card); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 7px 12px; font-family: inherit; font-weight: 600; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+    .refresh svg { width: 14px; height: 14px; }
+    .refresh.spin svg { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+    .label { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; color: var(--muted); text-transform: uppercase; }
+    .row { display: flex; align-items: center; gap: 14px; }
+    .between { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .sub { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .big { font-size: 34px; font-weight: 800; letter-spacing: -0.5px; }
+    .unit { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+    /* Recovery hero */
+    .ring-wrap { position: relative; width: 132px; height: 132px; flex: none; }
+    .ring-wrap svg { width: 132px; height: 132px; transform: rotate(-90deg); }
+    .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring-center .pct { font-size: 36px; font-weight: 800; letter-spacing: -1px; }
+    .ring-center .cap { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: var(--muted); }
+    .stats { flex: 1; display: grid; gap: 10px; min-width: 0; }
+    .stat .k { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--muted); }
+    .stat .v { font-size: 20px; font-weight: 800; }
+    .stat .d { font-size: 12px; font-weight: 700; margin-left: 4px; }
+    .bar { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .bar > i { display: block; height: 100%; border-radius: 99px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 13px; letter-spacing: 0.4px; }
+    .guidance { margin-top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .strip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; margin-top: 14px; align-items: end; height: 44px; }
+    .strip i { display: block; border-radius: 3px; min-height: 4px; }
+    .strip-cap { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 4px; }
+    /* Next workout */
+    .wk-title { font-size: 22px; font-weight: 800; margin: 6px 0 2px; }
+    .chip { display: inline-block; font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: var(--card2); color: var(--muted); margin-left: 6px; }
+    .lifts { margin: 12px 0 4px; }
+    .lift { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+    .lift b { font-weight: 700; }
+    .lift .rx { font-weight: 800; white-space: nowrap; }
+    .lift .why { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .btn { width: 100%; margin-top: 12px; padding: 14px; border-radius: 14px; border: 0; background: var(--green); color: #03140a; font-family: inherit; font-weight: 800; font-size: 16px; }
+    /* Charts */
+    svg.chart { width: 100%; height: auto; display: block; margin-top: 10px; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+    .seg { display: inline-flex; background: var(--card2); border-radius: 10px; padding: 3px; }
+    .seg button { border: 0; background: none; color: var(--muted); font-family: inherit; font-weight: 700; font-size: 13px; padding: 6px 10px; border-radius: 8px; }
+    .seg button.on { background: #2a323e; color: var(--text); }
+    .mrow { display: grid; grid-template-columns: 86px 1fr 34px; align-items: center; gap: 8px; margin: 9px 0; font-size: 14px; }
+    .mtrack { position: relative; height: 12px; background: var(--card2); border-radius: 99px; }
+    .mtrack .band { position: absolute; top: 0; bottom: 0; background: rgba(43, 212, 125, 0.16); border-left: 1px dashed rgba(43, 212, 125, 0.6); border-right: 1px dashed rgba(43, 212, 125, 0.6); }
+    .mtrack .fill { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 99px; }
+    .mval { text-align: right; font-weight: 800; }
+    .zones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .zone { background: var(--card2); border-radius: 14px; padding: 12px 10px; text-align: center; }
+    .zone .z { font-size: 11px; font-weight: 800; letter-spacing: 1px; }
+    .zone .v { font-size: 22px; font-weight: 800; margin: 4px 0 2px; }
+    .zone .n { font-size: 12px; color: var(--muted); }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .note { margin-top: 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+    .err { color: var(--red); font-size: 13px; margin: 0 2px 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Today</h1>
+      <div class="date" id="date"></div>
+    </div>
+    <button class="refresh" id="refresh" aria-label="Refresh">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+      <span id="updated">Loading</span>
+    </button>
+  </header>
+  <div class="err" id="err" hidden></div>
+  <main id="app"></main>
+
+  <script>
+    (function () {
+      var CK = 'wa_today_v1';
+      var Z = { GREEN: 'var(--green)', YELLOW: 'var(--yellow)', RED: 'var(--red)' };
+      var MUSCLES = ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Triceps', 'Biceps'];
+      var view = { week: 'last' };
+      var data = null;
+      var $ = function (id) { return document.getElementById(id); };
+
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+      function d(ymd) { var p = String(ymd).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+      function fmtDay(ymd, opts) { return d(ymd).toLocaleDateString('en-US', opts || { weekday: 'short', month: 'short', day: 'numeric' }); }
+      function zoneOf(rec) { return rec == null ? null : rec >= 67 ? 'GREEN' : rec >= 34 ? 'YELLOW' : 'RED'; }
+      function zc(z) { return Z[String(z || '').toUpperCase()] || 'var(--faint)'; }
+      function sign(n, dp) { if (n == null || isNaN(n)) return '—'; var s = Math.abs(n).toFixed(dp == null ? 1 : dp); return (n > 0 ? '+' : n < 0 ? '−' : '') + s; }
+      function daysBetween(a, b) { return Math.round((d(b) - d(a)) / 86400000); }
+
+      function recoveryCard(r, hist) {
+        if (!r) return '<div class="card"><div class="label">Recovery</div><div class="empty">No WHOOP data yet today.</div></div>';
+        var zone = String(r.zone || zoneOf(r.rec) || '').toUpperCase();
+        var col = zc(zone), pct = Math.max(0, Math.min(100, r.rec || 0));
+        var R = 56, C = 2 * Math.PI * R;
+        var g = String(r.guidance || ''), gWord = (g.match(/^(PROGRESS|HOLD|REDUCE)/) || [])[1] || '';
+        var gCol = gWord === 'REDUCE' ? 'var(--red)' : gWord === 'HOLD' ? 'var(--yellow)' : 'var(--green)';
+        var gText = g.replace(/^(PROGRESS|HOLD|REDUCE):\s*/, ''); gText = gText.charAt(0).toUpperCase() + gText.slice(1);
+        var sleepPct = r.sleepNeed ? Math.min(100, r.sleep / r.sleepNeed * 100) : 0;
+        var hrvCol = r.hrvTrend == null ? 'var(--muted)' : r.hrvTrend >= 0 ? 'var(--green)' : 'var(--red)';
+        var rhrCol = r.rhrVsBase == null ? 'var(--muted)' : r.rhrVsBase <= 0 ? 'var(--green)' : 'var(--red)';
+        var maxRec = 100;
+        var strip = (hist || []).map(function (h) {
+          var z = h.zone || zoneOf(h.rec);
+          return '<i title="' + esc(h.date) + ' ' + (h.rec == null ? '' : h.rec + '%') + '" style="height:' + Math.max(8, (h.rec || 0) / maxRec * 100) + '%;background:' + zc(z) + ';opacity:' + (h.date === r.date ? 1 : 0.75) + '"></i>';
+        }).join('');
+        return '<div class="card">' +
+          '<div class="between"><span class="label">Recovery</span><span class="sub">' + esc(fmtDay(r.date)) + '</span></div>' +
+          '<div class="row" style="margin-top:10px">' +
+            '<div class="ring-wrap"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="' + R + '" fill="none" stroke="#202833" stroke-width="12"/>' +
+            '<circle cx="66" cy="66" r="' + R + '" fill="none" stroke="' + col + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+            '<div class="ring-center"><div class="pct num" style="color:' + col + '">' + (r.rec == null ? '—' : r.rec + '%') + '</div><div class="cap">' + esc(zone || 'RECOVERY') + '</div></div></div>' +
+            '<div class="stats">' +
+              '<div class="stat"><div class="k">SLEEP</div><div class="v num">' + (r.sleep == null ? '—' : r.sleep.toFixed(1) + 'h') + '<span class="sub"> of ' + (r.sleepNeed == null ? '—' : r.sleepNeed.toFixed(1) + 'h') + ' needed</span></div><div class="bar"><i style="width:' + sleepPct + '%;background:var(--purple)"></i></div></div>' +
+              '<div class="stat"><div class="k">HRV</div><div class="v num">' + (r.hrv == null ? '—' : r.hrv + ' ms') + '<span class="d" style="color:' + hrvCol + '">' + (r.hrvTrend == null ? '' : sign(r.hrvTrend) + '% vs base') + '</span></div></div>' +
+              '<div class="stat"><div class="k">RESTING HR</div><div class="v num">' + (r.rhr == null ? '—' : r.rhr + ' bpm') + '<span class="d" style="color:' + rhrCol + '">' + (r.rhrVsBase == null ? '' : sign(r.rhrVsBase) + ' vs base') + '</span></div></div>' +
+            '</div>' +
+          '</div>' +
+          (gWord ? '<div class="guidance"><span class="pill" style="background:rgba(255,255,255,0.06);color:' + gCol + '">● ' + gWord + '</span><div class="sub">' + esc(gText) + (r.flags ? ' · ' + esc(r.flags) : '') + '</div></div>' : '') +
+          '<div class="strip">' + strip + '</div><div class="strip-cap"><span>14 days ago</span><span>Today</span></div>' +
+        '</div>';
+      }
+
+      function shortRx(rx) {
+        var m = String(rx || '').match(/([\d.]+)\s*lb\s*x\s*(\d+)\s*reps?,\s*(\d+)\s*working sets?/i);
+        return m ? m[1] + ' lb · ' + m[3] + '×' + m[2] : rx;
+      }
+
+      function nextCard(n, today) {
+        if (!n) return '<div class="card"><div class="label">Next workout</div><div class="empty">Nothing scheduled.</div></div>';
+        var dd = daysBetween(today, n.date);
+        var when = dd === 0 ? 'Today' : dd === 1 ? 'Tomorrow' : 'In ' + dd + ' days';
+        var lifts = (n.lifts || []).map(function (l) {
+          return '<div class="lift"><div><b>' + esc(l.lift) + '</b>' + (l.why ? '<div class="why">' + esc(l.why) + '</div>' : '') + '</div><div class="rx num">' + esc(shortRx(l.rx)) + '</div></div>';
+        }).join('');
+        return '<div class="card">' +
+          '<div class="between"><span class="label">Next workout</span><span class="chip" style="color:var(--blue)">' + when + '</span></div>' +
+          '<div class="wk-title">Workout ' + esc(n.workout) + '<span class="sub" style="font-size:15px;font-weight:600"> · Session ' + esc(n.session) + '</span>' + (n.deload ? '<span class="chip" style="color:var(--yellow)">DELOAD</span>' : '') + '</div>' +
+          '<div class="sub">' + esc(fmtDay(n.date, { weekday: 'long', month: 'short', day: 'numeric' })) + (n.start ? ' · ' + esc(n.start) + (n.end ? '–' + esc(n.end) : '') : '') + ' · Week ' + esc(n.week) + '</div>' +
+          (lifts ? '<div class="lifts">' + lifts + '</div>' : '<div class="note">Exact weights fill in about 3 days before the session.</div>') +
+          '<button class="btn" id="openLog">Open in Log</button>' +
+        '</div>';
+      }
+
+      function weightCard(w, today) {
+        var pts = (w && w.points) || [];
+        if (!pts.length) return '<div class="card"><div class="label">Weight trend</div><div class="empty">No weigh-ins yet.</div></div>';
+        // 7-day trailing average for each weigh-in
+        pts.forEach(function (p, i) {
+          var win = pts.filter(function (q) { var g = daysBetween(q.date, p.date); return g >= 0 && g < 7; });
+          p.avg = win.reduce(function (a, q) { return a + q.weight; }, 0) / win.length;
+        });
+        var first = pts[0], last = pts[pts.length - 1];
+        var spanDays = daysBetween(first.date, last.date);
+        var endDays = Math.max(28, spanDays + 7);
+        var lo = (w.paceLowPct || 0.5) / 100, hi = (w.paceHighPct || 1) / 100;
+        var paceAt = function (rate, days) { return first.avg * Math.pow(1 - rate, days / 7); };
+        var ys = pts.map(function (p) { return p.weight; }).concat([paceAt(hi, endDays), first.avg]);
+        var yMin = Math.floor(Math.min.apply(null, ys) - 1), yMax = Math.ceil(Math.max.apply(null, ys) + 1);
+        var W = 340, H = 170, L = 34, Rm = 8, T = 10, B = 22;
+        var x = function (days) { return L + (days / endDays) * (W - L - Rm); };
+        var y = function (v) { return T + (yMax - v) / (yMax - yMin) * (H - T - B); };
+        var band = [];
+        for (var k = 0; k <= 20; k++) band.push([x(endDays * k / 20), y(paceAt(lo, endDays * k / 20))]);
+        for (k = 20; k >= 0; k--) band.push([x(endDays * k / 20), y(paceAt(hi, endDays * k / 20))]);
+        var bandPath = 'M' + band.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join('L') + 'Z';
+        var avgPath = 'M' + pts.map(function (p) { return x(daysBetween(first.date, p.date)).toFixed(1) + ',' + y(p.avg).toFixed(1); }).join('L');
+        var dots = pts.map(function (p) { return '<circle cx="' + x(daysBetween(first.date, p.date)).toFixed(1) + '" cy="' + y(p.weight).toFixed(1) + '" r="3" fill="#5b6574"/>'; }).join('');
+        var grid = '';
+        var step = (yMax - yMin) > 8 ? 2 : 1;
+        for (var v = Math.ceil(yMin); v <= yMax; v += step) grid += '<line x1="' + L + '" x2="' + (W - Rm) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="#1c232d"/><text x="' + (L - 6) + '" y="' + (y(v) + 4).toFixed(1) + '" fill="#5b6574" font-size="10" text-anchor="end">' + v + '</text>';
+        var xl = '<text x="' + L + '" y="' + (H - 6) + '" fill="#5b6574" font-size="10">' + esc(fmtDay(first.date, { month: 'short', day: 'numeric' })) + '</text>' +
+          '<text x="' + (W - Rm) + '" y="' + (H - 6) + '" fill="#5b6574" font-size="10" text-anchor="end">' + esc(new Date(d(first.date).getTime() + endDays * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '</text>';
+        var change = last.avg - first.avg;
+        var weeks = spanDays / 7;
+        var ratePct = spanDays >= 14 ? (1 - Math.pow(last.avg / first.avg, 1 / weeks)) * 100 : null;
+        var mid = (lo + hi) / 2;
+        var weeksToGoal = last.avg > w.goal ? Math.log(w.goal / last.avg) / Math.log(1 - mid) : 0;
+        var eta = new Date(d(last.date).getTime() + weeksToGoal * 7 * 86400000);
+        var onPace = ratePct == null ? null : ratePct >= w.paceLowPct && ratePct <= w.paceHighPct;
+        return '<div class="card">' +
+          '<div class="between"><span class="label">Weight trend</span><span class="sub">Goal ' + w.goal + ' lb</span></div>' +
+          '<div style="margin-top:8px"><span class="big num">' + last.avg.toFixed(1) + '</span><span class="unit">lb · 7-day avg</span></div>' +
+          '<div class="sub num">' + sign(change) + ' lb since ' + esc(fmtDay(first.date, { month: 'short', day: 'numeric' })) + ' · ' + (last.avg - w.goal).toFixed(1) + ' lb to go</div>' +
+          '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + grid +
+            '<path d="' + bandPath + '" fill="rgba(43,212,125,0.13)" stroke="rgba(43,212,125,0.35)" stroke-dasharray="3 3"/>' +
+            dots + '<path d="' + avgPath + '" fill="none" stroke="var(--text)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + xl + '</svg>' +
+          '<div class="legend"><span style="--c:var(--text)">7-day average</span><span style="--c:#5b6574">Daily weigh-in</span><span style="--c:rgba(43,212,125,0.45)">Goal pace 0.5–1%/wk</span></div>' +
+          '<div class="note">' + (ratePct == null
+            ? 'Your real rate shows after 2 weeks of weigh-ins (' + Math.max(0, 14 - spanDays) + ' more days).'
+            : '<b style="color:' + (onPace ? 'var(--green)' : 'var(--amber)') + '">' + sign(-ratePct, 2) + '%/wk</b> over ' + spanDays + ' days · ' + (onPace ? 'on pace' : ratePct < w.paceLowPct ? 'slower than goal pace' : 'faster than goal pace — watch strength')) +
+            ' · At 0.75%/wk you reach ' + w.goal + ' lb around <b>' + esc(eta.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })) + '</b>.</div>' +
+        '</div>';
+      }
+
+      function setsCard(weeks, thisWeek, range) {
+        if (!weeks || !weeks.length) return '';
+        var cur = weeks.filter(function (w) { return w.week === thisWeek; })[0];
+        var full = weeks.filter(function (w) { return w.week < thisWeek; });
+        var last = full[full.length - 1];
+        var sel = view.week === 'this' ? cur : last;
+        var sets = (sel && sel.sets) || {};
+        var maxV = Math.max(24, Math.max.apply(null, MUSCLES.map(function (m) { return sets[m] || 0; })) + 2);
+        var rows = MUSCLES.map(function (m) {
+          var v = sets[m] || 0;
+          var col = v >= range.low && v <= range.high ? 'var(--green)' : v > range.high ? 'var(--blue)' : 'var(--amber)';
+          return '<div class="mrow"><span>' + m + '</span><div class="mtrack"><div class="band" style="left:' + (range.low / maxV * 100) + '%;width:' + ((range.high - range.low) / maxV * 100) + '%"></div><div class="fill" style="width:' + Math.max(2, v / maxV * 100) + '%;background:' + col + '"></div></div><span class="mval num">' + (Math.round(v * 10) / 10) + '</span></div>';
+        }).join('');
+        var under = MUSCLES.filter(function (m) { return (sets[m] || 0) < range.low; });
+        var label = view.week === 'this' ? 'This week so far' : (last ? 'Week of ' + fmtDay(last.week, { month: 'short', day: 'numeric' }) : 'Last week');
+        return '<div class="card">' +
+          '<div class="between"><span class="label">Sets per muscle</span><div class="seg"><button data-wk="last" class="' + (view.week === 'last' ? 'on' : '') + '">Last week</button><button data-wk="this" class="' + (view.week === 'this' ? 'on' : '') + '">This week</button></div></div>' +
+          '<div class="sub" style="margin-top:6px">' + esc(label) + (sel ? ' · ' + sel.sessions + ' session' + (sel.sessions === 1 ? '' : 's') : '') + '</div>' +
+          rows +
+          '<div class="legend"><span style="--c:var(--green)">In range</span><span style="--c:var(--amber)">Under 10</span><span style="--c:rgba(43,212,125,0.3)">10–20 sets research range</span></div>' +
+          '<div class="note">Working sets only. Main muscle counts 1 set, helper muscles ½ (e.g. bench = 1 chest, ½ triceps, ½ shoulders).' +
+            (view.week === 'last' && under.length ? ' <b style="color:var(--amber)">Under 10 last week: ' + esc(under.join(', ')) + '.</b> While cutting, fewer sets can hold muscle, but this is where the program is lightest.' : '') + '</div>' +
+        '</div>';
+      }
+
+      function perfCard(p) {
+        if (!p || !p.sessions || !p.sessions.length) return '';
+        var tile = function (zone, g) {
+          return '<div class="zone"><div class="z" style="color:' + zc(zone) + '">' + zone + ' DAYS</div><div class="v num" style="color:' + (g.avg == null ? 'var(--faint)' : 'var(--text)') + '">' + (g.avg == null ? '—' : sign(g.avg) + '%') + '</div><div class="n">' + g.n + ' session' + (g.n === 1 ? '' : 's') + '</div></div>';
+        };
+        var s = p.sessions, W = 340, H = 150, L = 30, Rm = 8, T = 10, B = 24;
+        var yv = s.map(function (q) { return q.change; });
+        var yMax = Math.max(5, Math.ceil(Math.max.apply(null, yv) / 5) * 5), yMin = Math.min(0, Math.floor(Math.min.apply(null, yv) / 5) * 5);
+        var x = function (r) { return L + r / 100 * (W - L - Rm); };
+        var y = function (v) { return T + (yMax - v) / (yMax - yMin) * (H - T - B); };
+        var zonesBg = '<rect x="' + x(0) + '" y="' + T + '" width="' + (x(34) - x(0)) + '" height="' + (H - T - B) + '" fill="rgba(255,77,79,0.06)"/>' +
+          '<rect x="' + x(34) + '" y="' + T + '" width="' + (x(67) - x(34)) + '" height="' + (H - T - B) + '" fill="rgba(255,204,0,0.05)"/>' +
+          '<rect x="' + x(67) + '" y="' + T + '" width="' + (x(100) - x(67)) + '" height="' + (H - T - B) + '" fill="rgba(43,212,125,0.06)"/>';
+        var grid = '';
+        for (var v = yMin; v <= yMax; v += (yMax - yMin > 20 ? 10 : 5)) grid += '<line x1="' + L + '" x2="' + (W - Rm) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#1c232d"/><text x="' + (L - 5) + '" y="' + (y(v) + 4) + '" fill="#5b6574" font-size="10" text-anchor="end">' + v + '%</text>';
+        var dots = s.map(function (q) { return '<circle cx="' + x(q.rec).toFixed(1) + '" cy="' + y(q.change).toFixed(1) + '" r="5" fill="' + zc(q.zone || zoneOf(q.rec)) + '" fill-opacity="0.9" stroke="#000" stroke-width="1"/>'; }).join('');
+        var xl = [0, 34, 67, 100].map(function (r) { return '<text x="' + x(r) + '" y="' + (H - 7) + '" fill="#5b6574" font-size="10" text-anchor="' + (r === 0 ? 'start' : r === 100 ? 'end' : 'middle') + '">' + r + '%</text>'; }).join('');
+        var n = s.length;
+        return '<div class="card">' +
+          '<div class="label">Readiness vs performance</div>' +
+          '<div class="sub" style="margin-top:6px">Average change in each lift\'s estimated 1-rep max vs its last session</div>' +
+          '<div class="zones">' + tile('GREEN', p.byZone.GREEN) + tile('YELLOW', p.byZone.YELLOW) + tile('RED', p.byZone.RED) + '</div>' +
+          '<div class="split"><div class="zone"><div class="z" style="color:var(--purple)">7H+ SLEEP</div><div class="v num">' + (p.bySleep.rested.avg == null ? '—' : sign(p.bySleep.rested.avg) + '%') + '</div><div class="n">' + p.bySleep.rested.n + ' sessions</div></div>' +
+          '<div class="zone"><div class="z" style="color:var(--muted)">UNDER 7H</div><div class="v num">' + (p.bySleep.short.avg == null ? '—' : sign(p.bySleep.short.avg) + '%') + '</div><div class="n">' + p.bySleep.short.n + ' sessions</div></div></div>' +
+          '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + zonesBg + grid + dots + xl + '<text x="' + ((W + L) / 2) + '" y="' + (H + 0) + '" fill="#5b6574" font-size="10" text-anchor="middle"></text></svg>' +
+          '<div class="note" style="margin-top:4px">Each dot is a session: across is that morning\'s recovery, up is the strength change.</div>' +
+          '<div class="note">Early read: ' + n + ' sessions so far, and early training gains are inflating every number. Treat differences as a hint until there are 30+ sessions.</div>' +
+        '</div>';
+      }
+
+      function consistencyCard(weeks, thisWeek) {
+        if (!weeks || !weeks.length) return '';
+        var list = weeks.slice(-6);
+        var bars = list.map(function (w) {
+          var n = w.sessions, cur = w.week === thisWeek;
+          var col = n >= 3 ? 'var(--green)' : cur ? 'var(--blue)' : 'var(--amber)';
+          return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex:1"><div style="height:70px;width:100%;display:flex;align-items:flex-end;justify-content:center;position:relative">' +
+            '<div style="width:60%;max-width:28px;height:' + Math.max(6, Math.min(n, 4) / 4 * 100) + '%;background:' + col + ';border-radius:6px"></div></div>' +
+            '<div class="num" style="font-weight:800;font-size:14px">' + n + '</div><div style="font-size:11px;color:var(--faint)">' + esc(fmtDay(w.week, { month: 'numeric', day: 'numeric' })) + '</div></div>';
+        }).join('');
+        var done = list.filter(function (w) { return w.week !== thisWeek; });
+        var hit = done.filter(function (w) { return w.sessions >= 3; }).length;
+        return '<div class="card"><div class="between"><span class="label">Workouts per week</span><span class="sub">Target 3</span></div>' +
+          '<div style="display:flex;gap:6px;margin-top:12px;position:relative">' + bars + '</div>' +
+          '<div class="note">Hit 3 workouts in ' + hit + ' of the last ' + done.length + ' full weeks.</div></div>';
+      }
+
+      function render() {
+        if (!data) return;
+        $('date').textContent = d(data.today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+        var t = new Date(data.generatedAt);
+        $('updated').textContent = 'Updated ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        $('app').innerHTML =
+          recoveryCard(data.readiness, data.recoveryHistory) +
+          nextCard(data.nextWorkout, data.today) +
+          weightCard(data.weight, data.today) +
+          setsCard(data.weeks, data.thisWeek, data.setsRange || { low: 10, high: 20 }) +
+          perfCard(data.perf) +
+          consistencyCard(data.weeks, data.thisWeek);
+        var ob = $('openLog');
+        if (ob) ob.addEventListener('click', function () { try { parent.waShowTab('log'); } catch (e) {} });
+        Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+          b.addEventListener('click', function () { view.week = b.getAttribute('data-wk'); render(); });
+        });
+      }
+
+      function load() {
+        $('refresh').classList.add('spin');
+        $('err').hidden = true;
+        window.waCall('getTodayData', []).then(function (r) {
+          data = r;
+          try { localStorage.setItem(CK, JSON.stringify(r)); } catch (e) {}
+          render();
+        }, function (e) {
+          $('err').hidden = false;
+          $('err').textContent = (data ? 'Showing your last update. ' : '') + 'Could not refresh: ' + (e && e.message ? e.message : 'no connection') + '.';
+        }).then(function () { $('refresh').classList.remove('spin'); });
+      }
+
+      try { data = JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) {}
+      render();
+      load();
+      $('refresh').addEventListener('click', load);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && data && Date.now() - new Date(data.generatedAt).getTime() > 10 * 60 * 1000) load();
+      });
+      window.waTodayRefresh = load;
+    })();
+  </script>
+</body>
+</html>
