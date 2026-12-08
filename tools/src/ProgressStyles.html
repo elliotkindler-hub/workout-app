@@ -1,16 +1,16 @@
 <style>
   :root {
-    --bg: #0b0e11;
-    --card: #12161b;
-    --card-border: #1e252e;
-    --surface: #181e26;
-    --text: #f3f5f8;
-    --muted: #8b949e;
-    --lime: #b6f23a;
-    --blue: #5b8def;
-    --coral: #ff6b3d;
-    --purple: #9b7bf0;
-    --radius: 16px;
+    --bg: #000000;
+    --card: #12161d;
+    --card-border: #232b36;
+    --surface: #1a2029;
+    --text: #f4f6f8;
+    --muted: #8a94a3;
+    --lime: #2bd47d;
+    --blue: #3aa0ff;
+    --coral: #ff9f43;
+    --purple: #8f7bff;
+    --radius: 18px;
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -32,7 +32,7 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    background: rgba(11, 14, 17, 0.94);
+    background: rgba(0, 0, 0, 0.92);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--card-border);
@@ -47,9 +47,9 @@
   }
 
   .brand {
-    font-size: 16px;
+    font-size: 32px;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: -0.5px;
     color: var(--text);
   }
 
@@ -82,7 +82,7 @@
 
   .seg-btn.active {
     background: var(--lime);
-    color: #0b0e11;
+    color: #000000;
   }
 
   .month-bar {
@@ -128,9 +128,9 @@
   }
 
   .banner.err {
-    background: rgba(255, 107, 61, 0.14);
-    border: 1px solid rgba(255, 107, 61, 0.45);
-    color: #ffd0c2;
+    background: rgba(255, 159, 67, 0.14);
+    border: 1px solid rgba(255, 159, 67, 0.45);
+    color: #ffe0c2;
     border-radius: 12px;
     padding: 12px;
     margin-bottom: 12px;
@@ -269,7 +269,7 @@
   }
 
   .cal-day.workout {
-    background: rgba(255, 107, 61, 0.22);
+    background: rgba(255, 159, 67, 0.22);
     border-color: var(--coral);
     color: #ffffff;
   }
@@ -381,8 +381,8 @@
     margin-top: 8px;
     font-size: 12px;
     color: var(--blue);
-    background: rgba(91, 141, 239, 0.1);
-    border: 1px solid rgba(91, 141, 239, 0.28);
+    background: rgba(58, 160, 255, 0.1);
+    border: 1px solid rgba(58, 160, 255, 0.28);
     border-radius: 8px;
     padding: 7px 10px;
   }

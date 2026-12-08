@@ -6,18 +6,18 @@
   };
 
   var BODY_METRICS = [
-    { key: 'weight',   label: 'Weight',             unit: 'lbs',  dec: 1, good: 'down', color: '#5b8def' },
-    { key: 'fatPct',   label: 'Body Fat %',         unit: '%',    dec: 1, good: 'down', color: '#ff6b3d' },
-    { key: 'muscle',   label: 'Muscle Mass',        unit: 'lbs',  dec: 1, good: 'up',   color: '#b6f23a' },
-    { key: 'fatMass',  label: 'Fat Mass',           unit: 'lbs',  dec: 1, good: 'down', color: '#ff6b3d' },
-    { key: 'fatFree',  label: 'Fat-Free Mass',      unit: 'lbs',  dec: 1, good: 'up',   color: '#5b8def' },
-    { key: 'waterLbs', label: 'Body Water (lbs)',   unit: 'lbs',  dec: 1, good: 'up',   color: '#5b8def' },
-    { key: 'waterPct', label: 'Body Water %',       unit: '%',    dec: 1, good: 'up',   color: '#5b8def' },
-    { key: 'bone',     label: 'Bone Mass',          unit: 'lbs',  dec: 1, good: 'up',   color: '#9b7bf0' },
-    { key: 'visceral', label: 'Visceral Fat Index', unit: '',     dec: 1, good: 'down', color: '#9b7bf0' },
-    { key: 'bmr',      label: 'Basal Metabolic Rate', unit: 'kcal', dec: 0, good: 'up', color: '#b6f23a' },
-    { key: 'metAge',   label: 'Metabolic Age',      unit: 'yrs',  dec: 0, good: 'down', color: '#9b7bf0' },
-    { key: 'hr',       label: 'Standing Heart Rate', unit: 'bpm', dec: 0, good: 'down', color: '#ff6b3d' }
+    { key: 'weight',   label: 'Weight',             unit: 'lbs',  dec: 1, good: 'down', color: '#3aa0ff' },
+    { key: 'fatPct',   label: 'Body Fat %',         unit: '%',    dec: 1, good: 'down', color: '#ff9f43' },
+    { key: 'muscle',   label: 'Muscle Mass',        unit: 'lbs',  dec: 1, good: 'up',   color: '#2bd47d' },
+    { key: 'fatMass',  label: 'Fat Mass',           unit: 'lbs',  dec: 1, good: 'down', color: '#ff9f43' },
+    { key: 'fatFree',  label: 'Fat-Free Mass',      unit: 'lbs',  dec: 1, good: 'up',   color: '#3aa0ff' },
+    { key: 'waterLbs', label: 'Body Water (lbs)',   unit: 'lbs',  dec: 1, good: 'up',   color: '#3aa0ff' },
+    { key: 'waterPct', label: 'Body Water %',       unit: '%',    dec: 1, good: 'up',   color: '#3aa0ff' },
+    { key: 'bone',     label: 'Bone Mass',          unit: 'lbs',  dec: 1, good: 'up',   color: '#8f7bff' },
+    { key: 'visceral', label: 'Visceral Fat Index', unit: '',     dec: 1, good: 'down', color: '#8f7bff' },
+    { key: 'bmr',      label: 'Basal Metabolic Rate', unit: 'kcal', dec: 0, good: 'up', color: '#2bd47d' },
+    { key: 'metAge',   label: 'Metabolic Age',      unit: 'yrs',  dec: 0, good: 'down', color: '#8f7bff' },
+    { key: 'hr',       label: 'Standing Heart Rate', unit: 'bpm', dec: 0, good: 'down', color: '#ff9f43' }
   ];
 
   window.addEventListener('load', function () {
@@ -254,8 +254,8 @@
         '<div class="card-lbl">WORKOUT CONSISTENCY CALENDAR</div>' +
         '<div class="cal-grid">' + grid + '</div>' +
         '<div class="cal-legend">' +
-          '<span><span class="dot" style="background:#ff6b3d;"></span>Workout Day</span>' +
-          '<span><span class="dot" style="background:#181e26;border:1px solid #1e252e;"></span>Rest Day</span>' +
+          '<span><span class="dot" style="background:#ff9f43;"></span>Workout Day</span>' +
+          '<span><span class="dot" style="background:#1a2029;border:1px solid #232b36;"></span>Rest Day</span>' +
         '</div>' +
       '</div>'
     );
@@ -268,10 +268,10 @@
         '<div class="card-lbl">' + esc(b.title || 'BIG 3 e1RM & RELATIVE STRENGTH') + '</div>' +
         '<div class="card-val-row"><div class="card-val md">' + esc(b.totalLine || '—') + '</div></div>' +
         '<div class="grid-2" style="margin-top:10px;">' +
-          '<div class="card-sub">Squat e1RM: <strong style="color:#f3f5f8;">' + esc(b.squat || '—') + '</strong></div>' +
-          '<div class="card-sub">Bench e1RM: <strong style="color:#f3f5f8;">' + esc(b.bench || '—') + '</strong></div>' +
-          '<div class="card-sub">Hex RDL e1RM: <strong style="color:#f3f5f8;">' + esc(b.rdl || '—') + '</strong></div>' +
-          '<div class="card-sub">Lowest Wt: <strong style="color:#f3f5f8;">' + esc(b.lowestWeight || '—') + '</strong></div>' +
+          '<div class="card-sub">Squat e1RM: <strong style="color:#f4f6f8;">' + esc(b.squat || '—') + '</strong></div>' +
+          '<div class="card-sub">Bench e1RM: <strong style="color:#f4f6f8;">' + esc(b.bench || '—') + '</strong></div>' +
+          '<div class="card-sub">Hex RDL e1RM: <strong style="color:#f4f6f8;">' + esc(b.rdl || '—') + '</strong></div>' +
+          '<div class="card-sub">Lowest Wt: <strong style="color:#f4f6f8;">' + esc(b.lowestWeight || '—') + '</strong></div>' +
         '</div>' +
       '</div>'
     );
@@ -282,7 +282,7 @@
     var head = '<th></th>' + (hm.weeks || []).map(function (w) { return '<th>' + esc(w) + '</th>'; }).join('');
     var body = hm.rows.map(function (r) {
       var tds = r.cells.map(function (c) {
-        var bg = c.bg && c.bg !== '#ffffff' ? c.bg : '#181e26';
+        var bg = c.bg && c.bg !== '#ffffff' ? c.bg : '#1a2029';
         return '<td class="hm-cell" style="background:' + esc(bg) + ';">' + esc(c.val) + '</td>';
       }).join('');
       return '<tr><td class="hm-day-lbl">' + esc(r.day) + '</td>' + tds + '</tr>';
@@ -371,7 +371,7 @@
         '<div class="card-lbl">MONTHLY AVG DAILY STEPS</div>' +
         (pts.length < 2
           ? '<div class="trend-msg">Trend builds as monthly data accumulates.</div>'
-          : '<div class="chart-wrap">' + buildBarSvg(pts, '#b6f23a', 0) + '</div>') +
+          : '<div class="chart-wrap">' + buildBarSvg(pts, '#2bd47d', 0) + '</div>') +
       '</div>'
     );
   }
@@ -384,7 +384,7 @@
         '<div class="card-lbl">WORKOUTS PER WEEK (RECENT WEEKS)</div>' +
         (pts.length < 2
           ? '<div class="trend-msg">Trend builds weekly as sessions are logged.</div>'
-          : '<div class="chart-wrap">' + buildBarSvg(pts, '#5b8def', 0) + '</div>') +
+          : '<div class="chart-wrap">' + buildBarSvg(pts, '#3aa0ff', 0) + '</div>') +
       '</div>'
     );
   }
@@ -401,14 +401,14 @@
       '<div class="card purple">' +
         '<div class="card-lbl">BIG 3 e1RM PROGRESSION (LBS)</div>' +
         '<div class="chart-wrap">' + buildMultiLineSvg([
-          { name: 'Squat', color: '#b6f23a', pts: s },
-          { name: 'Bench', color: '#5b8def', pts: b },
-          { name: 'Hex RDL', color: '#ff6b3d', pts: r }
+          { name: 'Squat', color: '#2bd47d', pts: s },
+          { name: 'Bench', color: '#3aa0ff', pts: b },
+          { name: 'Hex RDL', color: '#ff9f43', pts: r }
         ]) + '</div>' +
         '<div class="chart-legend">' +
-          '<span><span class="dot" style="background:#b6f23a;"></span>Squat</span>' +
-          '<span><span class="dot" style="background:#5b8def;"></span>Bench</span>' +
-          '<span><span class="dot" style="background:#ff6b3d;"></span>Hex RDL</span>' +
+          '<span><span class="dot" style="background:#2bd47d;"></span>Squat</span>' +
+          '<span><span class="dot" style="background:#3aa0ff;"></span>Bench</span>' +
+          '<span><span class="dot" style="background:#ff9f43;"></span>Hex RDL</span>' +
         '</div>' +
       '</div>'
     );
@@ -448,13 +448,13 @@
 
     return (
       '<svg class="chart-svg chart-line-interactive" viewBox="0 0 ' + w + ' ' + h + '">' +
-        '<line x1="' + padL + '" y1="' + padT + '" x2="' + (w - padR) + '" y2="' + padT + '" stroke="#1e252e" stroke-dasharray="3 3" />' +
-        '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#1e252e" />' +
+        '<line x1="' + padL + '" y1="' + padT + '" x2="' + (w - padR) + '" y2="' + padT + '" stroke="#232b36" stroke-dasharray="3 3" />' +
+        '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#232b36" />' +
         '<line class="chart-crosshair" x1="0" y1="' + padT + '" x2="0" y2="' + (h - padB) + '" stroke="' + color + '" stroke-opacity="0.45" stroke-dasharray="2 2" style="display:none;" />' +
-        '<text x="2" y="' + (padT + 4) + '" fill="#8b949e" font-size="9">' + fmtNum(max, dec) + '</text>' +
-        '<text x="2" y="' + (h - padB) + '" fill="#8b949e" font-size="9">' + fmtNum(min, dec) + '</text>' +
-        '<text x="' + padL + '" y="' + (h - 5) + '" fill="#8b949e" font-size="9">' + esc(pts[0].date.slice(5)) + '</text>' +
-        '<text x="' + (w - padR) + '" y="' + (h - 5) + '" fill="#8b949e" font-size="9" text-anchor="end">' + esc(pts[pts.length - 1].date.slice(5)) + '</text>' +
+        '<text x="2" y="' + (padT + 4) + '" fill="#8a94a3" font-size="9">' + fmtNum(max, dec) + '</text>' +
+        '<text x="2" y="' + (h - padB) + '" fill="#8a94a3" font-size="9">' + fmtNum(min, dec) + '</text>' +
+        '<text x="' + padL + '" y="' + (h - 5) + '" fill="#8a94a3" font-size="9">' + esc(pts[0].date.slice(5)) + '</text>' +
+        '<text x="' + (w - padR) + '" y="' + (h - 5) + '" fill="#8a94a3" font-size="9" text-anchor="end">' + esc(pts[pts.length - 1].date.slice(5)) + '</text>' +
         '<polyline fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' + poly + '" />' +
         dots +
         '<circle class="chart-focus-ring" cx="0" cy="0" r="6" fill="none" stroke="' + color + '" stroke-width="2" style="display:none;" />' +
@@ -477,15 +477,15 @@
       var y = padT + (plotH - bh);
       return (
         '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3" fill="' + color + '" />' +
-        '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (h - 6) + '" fill="#8b949e" font-size="8" text-anchor="middle">' + esc(p.date.slice(-2)) + '</text>'
+        '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (h - 6) + '" fill="#8a94a3" font-size="8" text-anchor="middle">' + esc(p.date.slice(-2)) + '</text>'
       );
     }).join('');
 
     return (
       '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '">' +
-        '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#1e252e" />' +
-        '<text x="2" y="' + (padT + 4) + '" fill="#8b949e" font-size="9">' + fmtNum(max, dec) + '</text>' +
-        '<text x="2" y="' + (h - padB) + '" fill="#8b949e" font-size="9">0</text>' +
+        '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#232b36" />' +
+        '<text x="2" y="' + (padT + 4) + '" fill="#8a94a3" font-size="9">' + fmtNum(max, dec) + '</text>' +
+        '<text x="2" y="' + (h - padB) + '" fill="#8a94a3" font-size="9">0</text>' +
         bars +
       '</svg>'
     );
@@ -525,11 +525,11 @@
 
     return (
       '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '">' +
-        '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#1e252e" />' +
-        '<text x="2" y="' + (padT + 4) + '" fill="#8b949e" font-size="9">' + Math.round(max) + '</text>' +
-        '<text x="2" y="' + (h - padB) + '" fill="#8b949e" font-size="9">' + Math.round(min) + '</text>' +
-        '<text x="' + padL + '" y="' + (h - 5) + '" fill="#8b949e" font-size="9">' + esc(dates[0].slice(5)) + '</text>' +
-        '<text x="' + (w - padR) + '" y="' + (h - 5) + '" fill="#8b949e" font-size="9" text-anchor="end">' + esc(dates[dates.length - 1].slice(5)) + '</text>' +
+        '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#232b36" />' +
+        '<text x="2" y="' + (padT + 4) + '" fill="#8a94a3" font-size="9">' + Math.round(max) + '</text>' +
+        '<text x="2" y="' + (h - padB) + '" fill="#8a94a3" font-size="9">' + Math.round(min) + '</text>' +
+        '<text x="' + padL + '" y="' + (h - 5) + '" fill="#8a94a3" font-size="9">' + esc(dates[0].slice(5)) + '</text>' +
+        '<text x="' + (w - padR) + '" y="' + (h - 5) + '" fill="#8a94a3" font-size="9" text-anchor="end">' + esc(dates[dates.length - 1].slice(5)) + '</text>' +
         lines +
       '</svg>'
     );
