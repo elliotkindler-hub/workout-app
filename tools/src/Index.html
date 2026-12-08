@@ -938,7 +938,11 @@
       var sel = document.getElementById('sessionSwitcher');
       if (!upcomingList.length) { sel.style.display = 'none'; return; }
       sel.style.display = 'inline-block';
-      sel.innerHTML = upcomingList.map(function(u) {
+      // Keep the menu short: last logged workout, the next one to do, and whatever is open now.
+      var lastLogged = null, nextOpen = null;
+      upcomingList.forEach(function(u) { if (u.logged) lastLogged = u; else if (!nextOpen) nextOpen = u; });
+      var shown = upcomingList.filter(function(u) { return u === lastLogged || u === nextOpen || (state && u.sessionNumber === state.sessionNumber); });
+      sel.innerHTML = shown.map(function(u) {
         var selectedAttr = (state && u.sessionNumber === state.sessionNumber) ? ' selected' : '';
         return '<option value="' + u.sessionNumber + '"' + selectedAttr + '>' + (u.logged ? '✓ ' : '') + '#' + u.sessionNumber + ' ' + u.routine.replace('Workout ', '') + ' (' + u.plannedDate.slice(5) + ')' + (u.logged ? ' logged' : '') + '</option>';
       }).join('') + '<option value="sandbox"' + (state && state.sandbox ? ' selected' : '') + '>\uD83E\uDDEA Sandbox (not logged)</option>';
