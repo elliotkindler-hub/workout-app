@@ -12,3 +12,5 @@ Rules that matter here:
 3. When you change cached files, bump `CACHE` in `sw.js` so phones pick up the update.
 4. Test before pushing: the end-to-end test lives in the private repo (`tests/app.test.js`).
 5. Log every change in the private repo's `CHANGELOG.md`.
+6. **The Google Sheet is the only data store.** Anything the app changes must reach the Sheet; the phone keeps only
+   caches and an unsent queue that uploads on its own. Goals and targets come from the server, never hardcoded here.
