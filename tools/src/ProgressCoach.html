@@ -1,0 +1,96 @@
+<style>
+  .px-card{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:14px 14px 10px;margin:0 0 14px}
+  .px-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+  .px-t{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+  .px-s{font-size:12px;opacity:.65;line-height:1.4}
+  .px-big{font-size:22px;font-weight:800}
+  .px-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0 5px}
+  .px-bar i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#4ade80);border-radius:6px}
+  .px-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .px-k{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 4px;text-align:center}
+  .px-k b{display:block;font-size:17px}
+  .px-k span{font-size:10px;opacity:.65;text-transform:uppercase;letter-spacing:.04em}
+  .px-tg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:8px 0}
+  .px-tg div{font-size:13px;background:rgba(59,130,246,.10);border:1px solid rgba(59,130,246,.28);border-radius:10px;padding:7px 9px}
+  .px-tg b{font-size:15px}
+  .px-n{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.45;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)}
+  .px-d{flex:0 0 9px;height:9px;border-radius:50%;margin-top:6px}
+  .px-good{background:#22c55e}.px-warn{background:#f59e0b}.px-info{background:#60a5fa}
+  .px-svg{width:100%;height:auto;display:block;margin-top:4px}
+  @media (max-width:380px){.px-grid{grid-template-columns:repeat(2,1fr)}}
+  </style>
+  <script>
+  (function () {
+  var PX = { data: null, month: null, loading: null };
+  try { var c0 = JSON.parse(localStorage.getItem('pxLast') || 'null'); if (c0 && c0.ok) { PX.data = c0; PX.month = c0.steps ? c0.steps.month : null; } } catch (e) {}
+  function E(s) { return typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/</g, '').replace(/>/g, ''); }
+  function fmt(n) { return n == null ? '-' : Number(n).toLocaleString('en-US'); }
+  function view() { return (typeof appState !== 'undefined' && appState && appState.view) || 'monthly'; }
+  function curMonth() { var s = document.getElementById('monthSelect'); return s && s.value ? s.value : ''; }
+  function fetchX(m) { if (PX.loading === m) return; PX.loading = m; google.script.run.withSuccessHandler(function (r) { PX.loading = null; if (r && r.ok) { PX.data = r; PX.month = m || (r.steps && r.steps.month); try { localStorage.setItem('pxLast', JSON.stringify(r)); } catch (e) {} decorate(); } }).withFailureHandler(function () { PX.loading = null; }).getProgressExtras(m); }
+
+  function coachCard(c) {
+  if (!c || c.cur == null) return '';
+  var t = c.targets;
+  var h = '<div class="px-card"><div class="px-h"><div class="px-t">Coach - road to ' + c.goal + ' lb</div><div class="px-s">' + E(c.sex) + ', ' + c.age + ', 5 ft 6 in</div></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span><span class="px-big">' + c.cur + '</span> lb now</span><span><span class="px-big">' + c.toGo + '</span> lb to go</span></div>';
+  h += '<div class="px-bar"><i style="width:' + Math.max(2, c.pct) + '%"></i></div>';
+  h += '<div class="px-s">' + c.pct + '% done since ' + c.start + ' lb on ' + E(c.startDate) + '. At ' + t.rate + ' lb/week you reach ' + c.goal + ' lb around ' + E(t.eta) + ' (' + t.weeks + ' weeks).</div>';
+  h += '<div class="px-grid"><div class="px-k"><b>' + c.bmi + '</b><span>BMI now</span></div><div class="px-k"><b>' + c.goalBmi + '</b><span>BMI at goal</span></div><div class="px-k"><b>' + (c.fatPct != null ? c.fatPct + '%' : '-') + '</b><span>Body fat</span></div><div class="px-k"><b>' + (c.bfGoal != null ? c.bfGoal + '%' : '-') + '</b><span>Fat at goal</span></div></div>';
+  h += '<div class="px-t" style="font-size:11px">Your daily targets</div><div class="px-tg"><div><b>' + fmt(t.kcal) + '</b> kcal / day</div><div><b>' + t.protein + ' g</b> protein</div><div><b>-' + t.rate + ' lb</b> per week</div><div><b>' + fmt(t.steps) + '</b> steps</div><div><b>' + t.workouts + 'x</b> lifts / week</div><div><b>' + t.sleep + '+ h</b> sleep</div></div>';
+  h += '<div class="px-s" style="margin:2px 0 6px">Estimated burn ' + fmt(t.tdee) + ' kcal/day (BMR ' + fmt(t.bmr) + ') minus a ' + t.deficit + ' kcal deficit.' + (c.rateNow != null ? ' Current trend: ' + (c.rateNow > 0 ? '+' : '') + c.rateNow + ' lb/week.' : '') + '</div>';
+  for (var i = 0; i < c.notes.length; i++) h += '<div class="px-n"><span class="px-d px-' + c.notes[i].lvl + '"></span><span>' + E(c.notes[i].t) + '</span></div>';
+  return h + '</div>';
+  }
+
+  function stepsCard(s) {
+  if (!s || !s.days) return '';
+  var W = 340, H = 150, pb = 16, top = 8, n = s.days.length, mx = s.goal * 1.25;
+  for (var i = 0; i < n; i++) if (s.days[i].steps > mx) mx = s.days[i].steps;
+  var bw = W / n, ch = H - pb - top, svg = '<svg class="px-svg" viewBox="0 0 ' + W + ' ' + H + '">';
+  for (var j = 0; j < n; j++) { var v = s.days[j].steps; var x = j * bw + 1; if (v == null) { svg += '<rect x="' + x + '" y="' + (H - pb - 2) + '" width="' + (bw - 2) + '" height="2" fill="rgba(255,255,255,.15)"/>'; continue; } var bh = Math.max(2, v / mx * ch); svg += '<rect x="' + x + '" y="' + (H - pb - bh) + '" width="' + (bw - 2) + '" height="' + bh + '" rx="2" fill="' + (v >= s.goal ? '#22c55e' : '#f59e0b') + '"><title>Day ' + s.days[j].day + ': ' + fmt(v) + ' steps</title></rect>'; }
+  var gy = H - pb - s.goal / mx * ch;
+  svg += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#93c5fd" stroke-dasharray="4 3" stroke-width="1"/><text x="' + (W - 2) + '" y="' + (gy - 3) + '" fill="#93c5fd" font-size="9" text-anchor="end">7,500 goal</text>';
+  [1, 8, 15, 22, 29].forEach(function (d) { if (d <= n) svg += '<text x="' + ((d - 0.5) * bw) + '" y="' + (H - 3) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="middle">' + d + '</text>'; });
+  svg += '</svg>';
+  return '<div class="px-card"><div class="px-h"><div class="px-t">Daily steps</div><div class="px-s">avg ' + fmt(s.avg) + ' | goal hit ' + s.hit + '/' + s.logged + ' days</div></div>' + svg + '</div>';
+  }
+
+  function weightCard(pts, goal) {
+  if (!pts || !pts.length) return '';
+  var W = 340, H = 180, pl = 30, pr = 10, pt = 10, pb = 20;
+  var t0 = new Date(pts[0].date + 'T12:00:00').getTime(), t1 = new Date(pts[pts.length - 1].date + 'T12:00:00').getTime(); if (t1 === t0) t1 = t0 + 86400000;
+  var lo = goal - 3, hi = goal; pts.forEach(function (p) { if (p.weight > hi) hi = p.weight; if (p.weight < lo) lo = p.weight; }); hi = Math.ceil(hi + 2); lo = Math.floor(lo);
+  function X(d) { return pl + (new Date(d + 'T12:00:00').getTime() - t0) / (t1 - t0) * (W - pl - pr); }
+  function Y(w) { return pt + (hi - w) / (hi - lo) * (H - pt - pb); }
+  var svg = '<svg class="px-svg" viewBox="0 0 ' + W + ' ' + H + '">';
+  [hi, Math.round((hi + lo) / 2), lo].forEach(function (v) { svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(255,255,255,.07)"/><text x="' + (pl - 4) + '" y="' + (Y(v) + 3) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="end">' + v + '</text>'; });
+  svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(goal) + '" y2="' + Y(goal) + '" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (W - pr) + '" y="' + (Y(goal) - 4) + '" fill="#4ade80" font-size="10" text-anchor="end">Goal ' + goal + ' lb</text>';
+  var line = pts.map(function (p) { return X(p.date).toFixed(1) + ',' + Y(p.weight).toFixed(1); }).join(' ');
+  svg += '<polyline points="' + line + '" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round"/>';
+  pts.forEach(function (p) { svg += '<circle cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.weight).toFixed(1) + '" r="' + (pts.length > 40 ? 1.5 : 3) + '" fill="#60a5fa"><title>' + p.date + ': ' + p.weight + ' lb</title></circle>'; });
+  svg += '<text x="' + pl + '" y="' + (H - 4) + '" fill="rgba(255,255,255,.55)" font-size="9">' + pts[0].date + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="end">' + pts[pts.length - 1].date + '</text></svg>';
+  var d = pts[pts.length - 1].weight - pts[0].weight;
+  return '<div class="px-card"><div class="px-h"><div class="px-t">Bodyweight history</div><div class="px-s">' + pts.length + ' weigh-ins | ' + (d > 0 ? '+' : '') + d.toFixed(1) + ' lb total</div></div>' + svg + '</div>';
+  }
+
+  function decorate() {
+  var root = document.getElementById('appContent'); if (!root) return;
+  var old = document.getElementById('pxWrap'); if (old) old.parentNode.removeChild(old);
+  var cm = curMonth();
+  if (cm && PX.month !== cm) fetchX(cm);
+  if (!PX.data || !PX.data.coach || root.querySelector('.loading')) return;
+  var c = PX.data.coach, html = coachCard(c);
+  if (view() === 'alltime') html += weightCard(PX.data.weights, c.goal || 150);
+  else if (PX.data.steps && (!cm || PX.data.steps.month === cm)) html += stepsCard(PX.data.steps);
+  var wrap = document.createElement('div'); wrap.id = 'pxWrap'; wrap.innerHTML = html;
+  root.insertBefore(wrap, root.firstChild);
+  }
+
+  var rootEl = document.getElementById('appContent');
+  if (rootEl && window.MutationObserver) new MutationObserver(function () { if (!document.getElementById('pxWrap')) decorate(); }).observe(rootEl, { childList: true });
+  decorate();
+  if (!PX.loading) fetchX(curMonth());
+  })();
+  </script>
+  

@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+  </head>
+  <body>
+    <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0e14" />
+  <title>Workout Logger</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #141923;
+      --card-border: #232c3d;
+      --surface: #1c2433;
+      --surface-active: #273246;
+      --text: #f3f5f8;
+      --muted: #9aa6ba;
+      --green: #22c55e;
+      --green-dark: #15803d;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.35;
+      touch-action: manipulation;
+    }
+
+    body {
+      padding-bottom: 200px;
+    }
+
+    /* Flash overlay when rest ends */
+    #restFlash {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 197, 94, 0.28);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 999;
+      transition: opacity 0.2s ease;
+    }
+    #restFlash.active { opacity: 1; }
+
+    /* Top sticky header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 14, 20, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 12px 16px 10px;
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .session-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .session-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .clock-pill {
+      background: var(--surface);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      text-align: right;
+      min-width: 92px;
+    }
+
+    .clock-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .clock-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--green);
+    }
+
+    .clock-val.idle { color: var(--muted); }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--card-border);
+    }
+    .pill.deload { background: rgba(245, 158, 11, 0.16); color: var(--amber); border-color: rgba(245, 158, 11, 0.4); }
+    .pill.awake { background: rgba(34, 197, 94, 0.14); color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
+    .pill.offline { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+
+    .session-select {
+      margin-left: auto;
+      max-width: 100%;
+      min-width: 0;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 12px 14px;
+    }
+
+    /* Banners */
+    .banner {
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+    }
+    .banner.show { display: block; }
+    .banner.warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .banner.ok { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.45); color: #bbf7d0; }
+    .banner.err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+
+    .banner-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .context-box {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+    }
+
+    /* Exercise card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card.complete {
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .ex-name {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .ex-target {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .ex-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .rest-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+    }
+    .rest-tag.compound {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+    }
+
+    .set-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .card.complete .set-count { color: var(--green); }
+
+    /* Logged sets list */
+    .logged-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .set-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.38);
+      color: #dcfce7;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .chip-del {
+      background: none;
+      border: none;
+      color: #86efac;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 0 2px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    /* Big phone controls */
+    .controls {
+      margin-top: 12px;
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .steppers-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .stepper-group {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 6px;
+    }
+
+    .stepper-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .stepper-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .step-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .step-btn:active { background: var(--surface-active); transform: scale(0.96); }
+
+    .step-val {
+      flex: 1;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .log-btn {
+      width: 100%;
+      min-height: 58px;
+      border: none;
+      border-radius: 14px;
+      background: var(--green);
+      color: #052e16;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
+    }
+    .log-btn:active { background: #16a34a; transform: scale(0.985); }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      gap: 8px;
+    }
+
+    .ghost-btn {
+      background: none;
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ghost-btn:active { background: var(--surface); color: var(--text); }
+
+    .note-box {
+      display: none;
+      margin-top: 8px;
+    }
+    .note-box.open { display: block; }
+
+    .note-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+
+    /* Finish panel */
+    .finish-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .toggle-btn {
+      min-height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .toggle-btn.on {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #bbf7d0;
+    }
+
+    .summary-strip {
+      display: flex;
+      justify-content: space-around;
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 10px;
+      margin: 12px 0;
+      text-align: center;
+    }
+    .sum-num { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .sum-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+
+    .finish-btn {
+      width: 100%;
+      min-height: 60px;
+      border: none;
+      border-radius: 14px;
+      background: var(--blue);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .finish-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .finish-btn:active:not(:disabled) { transform: scale(0.985); }
+
+    .secondary-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 12px;
+      gap: 8px;
+    }
+
+    /* Sticky Rest Timer Dock */
+    .rest-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 80;
+      background: #111827;
+      border-top: 2px solid var(--amber);
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+      transform: translateY(120%);
+      transition: transform 0.22s ease;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
+    }
+    .rest-dock.show { transform: translateY(0); }
+    .rest-dock.done { border-top-color: var(--green); background: #0c2216; }
+
+    .rest-inner {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .rest-bar-bg {
+      height: 5px;
+      background: #273246;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .rest-bar-fill {
+      height: 100%;
+      background: var(--amber);
+      width: 100%;
+      transition: width 0.25s linear;
+    }
+    .rest-dock.done .rest-bar-fill { background: var(--green); }
+
+    .rest-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .rest-time {
+      font-size: 30px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--amber);
+      line-height: 1;
+    }
+    .rest-dock.done .rest-time { color: var(--green); }
+
+    .rest-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .rest-btns {
+      display: flex;
+      gap: 6px;
+    }
+    .rest-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .rest-btn.skip { background: var(--amber); color: #111827; border-color: var(--amber); }
+    .rest-dock.done .rest-btn.skip { background: var(--green); border-color: var(--green); color: #052e16; }
+
+    /* Effort rating (RIR) after each set */
+    .rir-row { display: none; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .rir-q { font-size: 12px; color: var(--muted); margin-right: 2px; }
+    .rir-btn { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #374151; background: #1f2937; color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; }
+    .chip-rir { font-size: 11px; font-weight: 700; color: #86efac; opacity: 0.85; }
+
+    /* Locked (logged) session */
+    .lock-head { font-size: 17px; font-weight: 800; color: #bbf7d0; margin-bottom: 4px; }
+    .lock-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .finish-btn.unlock { background: var(--surface-active); border: 1px solid var(--amber); color: #fde68a; }
+    .note-ro { margin-top: 8px; font-size: 13px; color: var(--muted); font-style: italic; }
+
+    .loading {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="restFlash"></div>
+
+  <div class="top-bar">
+    <div class="top-row">
+      <div>
+        <div class="session-title" id="hdrTitle">Loading session...</div>
+        <div class="session-sub" id="hdrSub">Reading Planned Sessions</div>
+      </div>
+      <div class="clock-pill">
+        <div class="clock-label">Session</div>
+        <div class="clock-val idle" id="sessionClock">00:00</div>
+      </div>
+    </div>
+    <div class="meta-strip">
+      <span class="pill" id="weekPill">Week —</span>
+      <span class="pill deload" id="deloadPill" style="display:none;">DELOAD</span>
+      <span class="pill" id="wakePill">Screen: Auto</span>
+      <span class="pill offline" id="netPill" style="display:none;">OFFLINE</span>
+      <select class="session-select" id="sessionSwitcher" style="display:none;" aria-label="Switch session"></select>
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="pendingBanner" class="banner warn"></div>
+    <div id="statusBanner" class="banner"></div>
+    <div id="contextBox" class="context-box" style="display:none;"></div>
+
+    <div id="appBody">
+      <div class="loading">Loading today's workout &amp; targets...</div>
+    </div>
+  </div>
+
+  <div id="restDock" class="rest-dock">
+    <div class="rest-inner">
+      <div class="rest-bar-bg"><div id="restBarFill" class="rest-bar-fill"></div></div>
+      <div class="rest-row">
+        <div>
+          <div id="restTime" class="rest-time">02:15</div>
+          <div id="restSub" class="rest-sub">Rest timer</div>
+        </div>
+        <div class="rest-btns">
+          <button class="rest-btn" onclick="adjustRest(-15)">-15s</button>
+          <button class="rest-btn" onclick="adjustRest(15)">+15s</button>
+          <button class="rest-btn skip" id="restSkipBtn" onclick="dismissRest()">Skip</button>
+        </div>
+      </div>
+      <div class="rir-row" id="rirRow">
+        <span class="rir-q">Last set felt:</span>
+        <button class="rir-btn" onclick="rateLastSet(3)">Easy</button>
+        <button class="rir-btn" onclick="rateLastSet(2)">Solid</button>
+        <button class="rir-btn" onclick="rateLastSet(1)">Hard</button>
+        <button class="rir-btn" onclick="rateLastSet(0)">Max</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var DRAFT_KEY = 'elliot_workout_draft_v1';
+    var PENDING_KEY = 'elliot_workout_pending_v1';
+
+    var state = null;       // Active workout state saved to localStorage
+    var upcomingList = [];  // Upcoming planned sessions for switcher
+    var audioCtx = null;
+    var wakeLock = null;
+    var tickTimer = null;
+    var restNotified = false;
+    var isUploading = false;
+    var chimeEl = null;      // Pre-rendered <audio> chime (plays even with the iPhone silent switch on)
+    var chimePrimed = false;
+    var WC_SESSION_KEY = 'elliot_wc_session_v1';
+    var SANDBOX_REST_SEC = 10;  // short rests so the timer chime can be tested quickly
+    var lastRealExercises = [];
+
+    /* ==================== INIT ==================== */
+    window.addEventListener('load', function() {
+      updateNetStatus();
+      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); });
+      window.addEventListener('offline', updateNetStatus);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      // Any tap re-primes the timer sound so iPhone Safari lets it play later without a tap.
+      document.addEventListener('touchend', primeOnAnyTap, true);
+      document.addEventListener('click', primeOnAnyTap, true);
+      getChimeEl();
+
+      renderPendingBanner();
+      loadSessionFromServer(null);
+      tickTimer = setInterval(tickClocks, 250);
+    });
+
+    function updateNetStatus() {
+      var pill = document.getElementById('netPill');
+      pill.style.display = navigator.onLine ? 'none' : 'inline-block';
+    }
+
+    function loadSessionFromServer(targetSessionNum) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        restoreLocalOnlyFallback('Offline mode — showing saved phone draft.');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (!res || !res.ok) {
+            restoreLocalOnlyFallback(res && res.error ? res.error : 'Could not load session.');
+            return;
+          }
+          upcomingList = res.upcoming || [];
+          initStateFromServer(res);
+        })
+        .withFailureHandler(function(err) {
+          restoreLocalOnlyFallback('Signal weak — loaded saved draft from phone.');
+        })
+        .getWorkoutAppState(targetSessionNum);
+    }
+
+    function restoreLocalOnlyFallback(msg) {
+      var saved = readJson(DRAFT_KEY);
+      if (saved && saved.exercises) {
+        state = saved;
+        showBanner('warn', msg);
+        renderAll();
+      } else {
+        document.getElementById('appBody').innerHTML =
+          '<div class="loading">' + escapeHtml(msg) + '<br><br><button class="ghost-btn" onclick="location.reload()">Retry</button></div>';
+      }
+    }
+
+    function initStateFromServer(res) {
+      // Logged sessions open read-only (locked) straight from the Sheet.
+      if (res.loggedView && res.logged) {
+        state = buildLoggedState(res);
+        renderSwitcher();
+        renderAll();
+        return;
+      }
+      var s = res.session;
+      lastRealExercises = s.exercises || [];
+      var saved = readJson(DRAFT_KEY);
+
+      // Resume in-progress phone draft if it matches the same Session #
+      if (saved && saved.sessionNumber === s.sessionNumber && saved.exercises && saved.exercises.length) {
+        state = saved;
+        var srvEx = s.exercises || []; state.exercises = srvEx.map(function (ex) { return saved.exercises.filter(function (d) { return d.name === ex.name && d.curWeight != null; })[0] || { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, targetSets: ex.targetSets, cue: ex.cue, restSec: ex.restSec, isCompound: !!ex.isCompound, curWeight: ex.targetWeight, curReps: ex.targetReps, note: '', noteOpen: false, showExtra: false }; }).concat(saved.exercises.filter(function (d) { return !srvEx.some(function (ex) { return ex.name === d.name; }); }));
+        state.alreadyLogged = !!res.alreadyLogged;
+        if (saved.sets && saved.sets.length) {
+          showBanner('ok', 'Resumed in-progress Session #' + s.sessionNumber + ' from phone storage.');
+        }
+      } else {
+        state = {
+          sessionNumber: s.sessionNumber,
+          workoutAB: s.workoutAB,
+          routine: s.routine,
+          blockWeek: s.blockWeek,
+          isDeload: !!s.isDeload,
+          plannedDate: s.plannedDate,
+          today: res.today,
+          contextNote: s.contextNote || '',
+          targetsSource: s.targetsSource || '',
+          alreadyLogged: !!res.alreadyLogged,
+          startIso: null,
+          restEndMs: null,
+          restTotalSec: 0,
+          restLabel: '',
+          warmup: true,
+          cooldown: true,
+          sessionNotes: '',
+          exercises: s.exercises.map(function(ex) {
+            return {
+              name: ex.name,
+              targetWeight: ex.targetWeight,
+              targetReps: ex.targetReps,
+              repsDisplay: ex.repsDisplay,
+              targetSets: ex.targetSets,
+              cue: ex.cue,
+              restSec: ex.restSec,
+              isCompound: !!ex.isCompound,
+              curWeight: ex.targetWeight,
+              curReps: ex.targetReps,
+              note: '',
+              noteOpen: false,
+              showExtra: false
+            };
+          }),
+          sets: []
+        };
+        saveDraft();
+      }
+
+      if (state.alreadyLogged) {
+        showBanner('warn', 'Session #' + state.sessionNumber + ' is already logged in Workout Sessions. Pick the next session above or review before logging.');
+      }
+
+      resetChecklistsIfNewSession();
+      renderSwitcher();
+      renderAll();
+    }
+
+    /* ==================== LOCKED / LOGGED SESSIONS ==================== */
+    function isLocked() { return !!(state && state.locked); }
+
+    /* ==================== SANDBOX (practice only, never sent to the Sheet) ==================== */
+    function enterSandbox() {
+      dismissRest();
+      var src = (lastRealExercises && lastRealExercises.length) ? lastRealExercises : [
+        { name: 'Practice Lift', targetWeight: 100, targetReps: 8, repsDisplay: '8', targetSets: 3, cue: '', isCompound: true }
+      ];
+      state = {
+        sessionNumber: 'sandbox',
+        sandbox: true,
+        workoutAB: '',
+        routine: 'Sandbox',
+        blockWeek: '',
+        isDeload: false,
+        plannedDate: '',
+        today: '',
+        contextNote: 'Practice mode: nothing here is saved to your Sheet or your real workout draft. Rests are ' + SANDBOX_REST_SEC + ' seconds so you can hear the chime quickly.',
+        targetsSource: '',
+        alreadyLogged: false,
+        startIso: null,
+        restEndMs: null,
+        restTotalSec: 0,
+        restLabel: '',
+        warmup: true,
+        cooldown: true,
+        sessionNotes: '',
+        exercises: src.map(function(ex) {
+          return {
+            name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay,
+            targetSets: ex.targetSets, cue: ex.cue, restSec: SANDBOX_REST_SEC, isCompound: !!ex.isCompound,
+            curWeight: ex.targetWeight, curReps: ex.targetReps, note: '', noteOpen: false, showExtra: false
+          };
+        }),
+        sets: []
+      };
+      showBanner('ok', 'Sandbox on. Log sets to test the rest timer and chime. Pick a real session from the menu to leave.');
+      renderSwitcher();
+      renderAll();
+    }
+
+    function buildLoggedState(res) {
+      var s = res.session, L = res.logged;
+      var notesByEx = {};
+      (L.sets || []).forEach(function(st) { if (st.note && !notesByEx[st.exercise]) notesByEx[st.exercise] = st.note; });
+      if (L.startIso && L.endIso) {
+        try { localStorage.setItem('wc_final_v1', JSON.stringify({ n: s.sessionNumber, s: L.startIso, e: L.endIso })); } catch (e) {}
+      }
+      return {
+        sessionNumber: s.sessionNumber,
+        workoutAB: s.workoutAB,
+        routine: s.routine,
+        blockWeek: s.blockWeek,
+        isDeload: false,
+        plannedDate: s.plannedDate,
+        today: L.date,
+        contextNote: '',
+        targetsSource: 'Logged in Sheet',
+        alreadyLogged: true,
+        loggedView: true,
+        locked: true,
+        startIso: L.startIso,
+        endIso: L.endIso,
+        restEndMs: null,
+        restTotalSec: 0,
+        restLabel: '',
+        warmup: !!L.warmup,
+        cooldown: !!L.cooldown,
+        sessionNotes: '',
+        exercises: s.exercises.map(function(ex) {
+          return {
+            name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay,
+            targetSets: ex.targetSets, cue: ex.cue, restSec: ex.restSec, isCompound: !!ex.isCompound,
+            curWeight: ex.targetWeight, curReps: ex.targetReps, note: notesByEx[ex.name] || '', noteOpen: false, showExtra: false
+          };
+        }),
+        sets: L.sets || []
+      };
+    }
+
+    function unlockLogged() {
+      if (!state || !state.loggedView) return;
+      if (!confirm('Unlock Session #' + state.sessionNumber + ' for editing? Nothing changes in the Sheet until you tap SAVE CHANGES TO SHEET.')) return;
+      state.locked = false;
+      showBanner('warn', 'Editing Session #' + state.sessionNumber + '. Tap SAVE CHANGES TO SHEET when done, or Cancel Edits.');
+      renderAll();
+    }
+
+    function cancelEdits() {
+      if (!state || !state.loggedView) return;
+      if (!confirm('Discard your edits to Session #' + state.sessionNumber + '?')) return;
+      var n = state.sessionNumber;
+      state = null;
+      document.getElementById('appBody').innerHTML = '<div class="loading">Reloading Session #' + n + '...</div>';
+      loadSessionFromServer(n);
+    }
+
+    function goToNextWorkout() {
+      state = null;
+      var fb = document.getElementById('finishBox'); if (fb) fb.innerHTML = '';
+      document.getElementById('appBody').innerHTML = '<div class="loading">Loading next workout...</div>';
+      loadSessionFromServer(null);
+    }
+
+    // Warm-up / cool-down boxes start unchecked for every new session.
+    function resetChecklistsIfNewSession() {
+      if (!state || state.loggedView) return;
+      var last = null;
+      try { last = localStorage.getItem(WC_SESSION_KEY); } catch (e) {}
+      if (last !== String(state.sessionNumber)) {
+        try { if (window.wcResetChecks) window.wcResetChecks(); } catch (e) {}
+        try { localStorage.setItem(WC_SESSION_KEY, String(state.sessionNumber)); } catch (e) {}
+      }
+    }
+
+    function renderLockedCard() {
+      var vol = 0;
+      for (var i = 0; i < state.sets.length; i++) vol += (Number(state.sets[i].weight) || 0) * (Number(state.sets[i].reps) || 0);
+      var mins = (state.startIso && state.endIso) ? Math.max(1, Math.round((new Date(state.endIso).getTime() - new Date(state.startIso).getTime()) / 60000)) : 0;
+      return (
+        '<div class="finish-card">' +
+          '<div class="lock-head">&#128274; Session #' + state.sessionNumber + ' is logged in the Sheet</div>' +
+          '<div class="lock-sub">Locked so nothing gets changed by accident. Warm-up: ' + (state.warmup ? 'Yes' : 'No') + ' &bull; Cool-down: ' + (state.cooldown ? 'Yes' : 'No') + '</div>' +
+          '<div class="summary-strip">' +
+            '<div><div class="sum-num">' + state.sets.length + '</div><div class="sum-lbl">Sets</div></div>' +
+            '<div><div class="sum-num">' + Math.round(vol).toLocaleString() + '</div><div class="sum-lbl">Volume (lb)</div></div>' +
+            '<div><div class="sum-num">' + mins + 'm</div><div class="sum-lbl">Duration</div></div>' +
+          '</div>' +
+          '<button class="finish-btn unlock" onclick="unlockLogged()">UNLOCK TO EDIT</button>' +
+          '<div class="secondary-row">' +
+            '<button class="ghost-btn" onclick="goToNextWorkout()">Next Workout &rarr;</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    function renderSwitcher() {
+      var sel = document.getElementById('sessionSwitcher');
+      if (!upcomingList.length) { sel.style.display = 'none'; return; }
+      sel.style.display = 'inline-block';
+      sel.innerHTML = upcomingList.map(function(u) {
+        var selectedAttr = (state && u.sessionNumber === state.sessionNumber) ? ' selected' : '';
+        return '<option value="' + u.sessionNumber + '"' + selectedAttr + '>' + (u.logged ? '✓ ' : '') + '#' + u.sessionNumber + ' ' + u.routine.replace('Workout ', '') + ' (' + u.plannedDate.slice(5) + ')' + (u.logged ? ' logged' : '') + '</option>';
+      }).join('') + '<option value="sandbox"' + (state && state.sandbox ? ' selected' : '') + '>\uD83E\uDDEA Sandbox (not logged)</option>';
+      sel.onchange = function() {
+        if (sel.value === 'sandbox') { enterSandbox(); return; }
+        var nextNum = parseInt(sel.value, 10);
+        var targetLogged = upcomingList.some(function(u) { return u.sessionNumber === nextNum && u.logged; });
+        if (state && state.loggedView) {
+          if (!state.locked && !confirm('Discard your unsaved edits to Session #' + state.sessionNumber + '?')) {
+            sel.value = String(state.sessionNumber);
+            return;
+          }
+        } else if (!targetLogged && !(state && state.sandbox)) {
+          if (state && state.sets.length > 0 && !confirm('Switch sessions? Unsynced sets for Session #' + state.sessionNumber + ' will be cleared if you switch.')) {
+            sel.value = String(state.sessionNumber);
+            return;
+          }
+          localStorage.removeItem(DRAFT_KEY);
+        }
+        // Viewing a logged session never touches the in-progress phone draft.
+        document.getElementById('appBody').innerHTML = '<div class="loading">Loading Session #' + nextNum + '...</div>';
+        loadSessionFromServer(nextNum);
+      };
+    }
+
+    /* ==================== RENDER ==================== */
+    function renderAll() {
+      if (!state) return;
+
+      document.getElementById('hdrTitle').textContent = 'Session #' + state.sessionNumber + ' • ' + state.routine;
+      document.getElementById('hdrSub').textContent = 'Planned ' + state.plannedDate + (state.targetsSource && state.targetsSource !== 'Planned Sessions' ? ' • ' + state.targetsSource : '');
+      document.getElementById('weekPill').textContent = 'Week ' + (state.blockWeek || '—');
+      document.getElementById('deloadPill').style.display = state.isDeload ? 'inline-block' : 'none';
+      var wcWu = document.getElementById('wc-wu'), wcCd = document.getElementById('wc-cd');
+      if (wcWu) wcWu.style.display = (state.loggedView || state.sandbox) ? 'none' : '';
+      if (wcCd) wcCd.style.display = (state.loggedView || state.sandbox) ? 'none' : '';
+      // Rest-day stretch shows only on days with no workout planned (today is not the loaded session's planned date).
+      var wcRs = document.getElementById('wc-rs');
+      if (wcRs) wcRs.style.display = (!state.loggedView && !state.sandbox && state.plannedDate && state.plannedDate !== formatLocalYmd(new Date())) ? '' : 'none';
+      if (state.sandbox) {
+        document.getElementById('hdrTitle').textContent = '\uD83E\uDDEA Sandbox';
+        document.getElementById('hdrSub').textContent = 'Practice only \u2022 not logged';
+        document.getElementById('weekPill').textContent = 'TEST';
+      }
+      if (state.loggedView) {
+        document.getElementById('hdrSub').textContent = (state.locked ? 'Logged ' + state.today + ' • Locked' : 'Editing • Logged ' + state.today);
+      }
+
+      var ctxBox = document.getElementById('contextBox');
+      if (state.contextNote) {
+        ctxBox.textContent = state.contextNote;
+        ctxBox.style.display = 'block';
+      } else {
+        ctxBox.style.display = 'none';
+      }
+
+      var html = '';
+      for (var i = 0; i < state.exercises.length; i++) {
+        html += renderExerciseCard(state.exercises[i], i);
+      }
+      var fbx = document.getElementById('finishBox'); if (!fbx) { fbx = document.createElement('div'); fbx.id = 'finishBox'; } var fanc = document.getElementById('wc-cd') || document.getElementById('appBody'); if (fanc.nextSibling !== fbx) { fanc.parentNode.insertBefore(fbx, fanc.nextSibling); } fbx.innerHTML = renderFinishCard();
+      document.getElementById('appBody').innerHTML = html;
+      tickClocks();
+    }
+
+    function renderExerciseCard(ex, idx) {
+      var logged = state.sets.filter(function(s) { return s.exercise === ex.name; });
+      var doneCount = logged.length;
+      var isComplete = doneCount >= ex.targetSets;
+      var showControls = !state.locked && (!isComplete || ex.showExtra);
+      var nextSetNum = doneCount + 1;
+      var restFmt = formatMMSS(ex.restSec);
+
+      var chipsHtml = '';
+      if (doneCount > 0) {
+        chipsHtml = '<div class="logged-list">' + logged.map(function(s) {
+          return '<span class="set-chip">S' + s.setNumber + ': ' + s.weight + '×' + s.reps + ((s.rir === 0 || s.rir) ? ' <span class="chip-rir">' + rirLabel_(s.rir) + '</span>' : '') +
+            (state.locked ? '' : ' <button class="chip-del" onclick="removeSet(\'' + s.id + '\')" aria-label="Remove set">&times;</button>') + '</span>';
+        }).join('') + '</div>';
+      }
+
+      var controlsHtml = '';
+      if (showControls) {
+        controlsHtml =
+          '<div class="controls">' +
+            '<div class="steppers-row">' +
+              '<div class="stepper-group">' +
+                '<div class="stepper-label">Weight (lb)</div>' +
+                '<div class="stepper-bar">' +
+                  '<button class="step-btn" onclick="stepWeight(' + idx + ', -5)">&minus;</button>' +
+                  '<input class="step-val" type="number" inputmode="decimal" value="' + ex.curWeight + '" onchange="setWeightManual(' + idx + ', this.value)" />' +
+                  '<button class="step-btn" onclick="stepWeight(' + idx + ', 5)">+</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="stepper-group">' +
+                '<div class="stepper-label">Reps</div>' +
+                '<div class="stepper-bar">' +
+                  '<button class="step-btn" onclick="stepReps(' + idx + ', -1)">&minus;</button>' +
+                  '<input class="step-val" type="number" inputmode="numeric" value="' + ex.curReps + '" onchange="setRepsManual(' + idx + ', this.value)" />' +
+                  '<button class="step-btn" onclick="stepReps(' + idx + ', 1)">+</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<button class="log-btn" onclick="logSet(' + idx + ')">LOG SET ' + nextSetNum + ' &nbsp;&bull;&nbsp; ' + ex.curWeight + ' lb &times; ' + ex.curReps + '</button>' +
+          '</div>';
+      }
+
+      return (
+        '<div class="card' + (isComplete ? ' complete' : '') + '">' +
+          '<div class="card-head">' +
+            '<div>' +
+              '<div class="ex-name">' + escapeHtml(ex.name) + '</div>' +
+              '<div class="ex-target">Target: ' + ex.targetWeight + ' lb &times; ' + escapeHtml(ex.repsDisplay) +
+                (ex.cue ? ' &bull; ' + escapeHtml(ex.cue) : '') + '</div>' +
+            '</div>' +
+            '<div class="ex-badges">' +
+              '<span class="rest-tag' + (ex.isCompound ? ' compound' : '') + '">' + restFmt + ' rest</span>' +
+              '<span class="set-count">' + doneCount + ' / ' + ex.targetSets + ' sets</span>' +
+            '</div>' +
+          '</div>' +
+          chipsHtml +
+          controlsHtml +
+          (state.locked ? ((ex.note ? '<div class="note-ro">Note: ' + escapeHtml(ex.note) + '</div>' : '') + '<div class="card-footer" style="display:none">') : '<div class="card-footer">') +
+            '<button class="ghost-btn" onclick="toggleNote(' + idx + ')">' + (ex.note ? 'Edit Note' : '+ Note') + '</button>' +
+            (isComplete && !ex.showExtra ? '<button class="ghost-btn" onclick="toggleExtraSet(' + idx + ')">+ Extra Set</button>' : '') +
+          '</div>' +
+          '<div class="note-box' + (ex.noteOpen ? ' open' : '') + '">' +
+            '<input class="note-input" type="text" placeholder="Form cue, RIR, next weight..." value="' + escapeAttr(ex.note) + '" oninput="updateExNote(' + idx + ', this.value)" />' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    function renderFinishCard() {
+      if (state.locked) return renderLockedCard();
+      var totalSets = state.sets.length;
+      var totalVol = 0;
+      for (var i = 0; i < state.sets.length; i++) {
+        totalVol += (Number(state.sets[i].weight) || 0) * (Number(state.sets[i].reps) || 0);
+      }
+      var mins = state.startIso ? Math.max(1, Math.round(((state.endIso ? new Date(state.endIso).getTime() : Date.now()) - new Date(state.startIso).getTime()) / 60000)) : 0;
+
+      return (
+        '<div class="finish-card">' +
+          '<div class="toggle-row">' +
+            '<button class="toggle-btn' + (state.warmup ? ' on' : '') + '" onclick="toggleFlag(\'warmup\')">Warm-up: ' + (state.warmup ? 'Yes' : 'No') + '</button>' +
+            '<button class="toggle-btn' + (state.cooldown ? ' on' : '') + '" onclick="toggleFlag(\'cooldown\')">Cool-down: ' + (state.cooldown ? 'Yes' : 'No') + '</button>' +
+          '</div>' +
+          '<input class="note-input" type="text" placeholder="Optional overall session notes..." value="' + escapeAttr(state.sessionNotes || '') + '" oninput="updateSessionNotes(this.value)" />' +
+          '<div class="summary-strip">' +
+            '<div><div class="sum-num">' + totalSets + '</div><div class="sum-lbl">Sets</div></div>' +
+            '<div><div class="sum-num">' + Math.round(totalVol).toLocaleString() + '</div><div class="sum-lbl">Volume (lb)</div></div>' +
+            '<div><div class="sum-num">' + mins + 'm</div><div class="sum-lbl">Elapsed</div></div>' +
+          '</div>' +
+          '<button class="finish-btn" id="finishBtn" onclick="finishWorkout()"' + (totalSets === 0 || isUploading ? ' disabled' : '') + '>' +
+            (isUploading ? 'Syncing to Sheet...' : (state.sandbox ? 'FINISH SANDBOX (NOT LOGGED)' : (state.loggedView ? 'SAVE CHANGES TO SHEET' : 'FINISH &amp; SYNC TO SHEET'))) +
+          '</button>' +
+          '<div class="secondary-row">' +
+            (state.loggedView ? '<button class="ghost-btn" onclick="cancelEdits()">Cancel Edits</button>' :
+              '<button class="ghost-btn" onclick="copyBackupJson()">Copy Backup</button>' +
+              '<button class="ghost-btn" onclick="resetDraft()">Reset Draft</button>') +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    /* ==================== ACTIONS ==================== */
+    function stepWeight(idx, delta) {
+      if (isLocked()) return;
+      unlockAudio();
+      var ex = state.exercises[idx];
+      ex.curWeight = Math.max(0, Math.round((Number(ex.curWeight || 0) + delta) * 10) / 10);
+      saveDraft();
+      renderAll();
+    }
+
+    function setWeightManual(idx, val) {
+      if (isLocked()) return;
+      var n = parseFloat(val);
+      state.exercises[idx].curWeight = isNaN(n) ? 0 : Math.max(0, n);
+      saveDraft();
+      renderAll();
+    }
+
+    function stepReps(idx, delta) {
+      if (isLocked()) return;
+      unlockAudio();
+      var ex = state.exercises[idx];
+      ex.curReps = Math.max(1, (parseInt(ex.curReps, 10) || 1) + delta);
+      saveDraft();
+      renderAll();
+    }
+
+    function setRepsManual(idx, val) {
+      if (isLocked()) return;
+      var n = parseInt(val, 10);
+      state.exercises[idx].curReps = isNaN(n) ? 1 : Math.max(1, n);
+      saveDraft();
+      renderAll();
+    }
+
+    function logSet(idx) {
+      if (isLocked()) return;
+      unlockAudio();
+      requestWakeLock();
+
+      var ex = state.exercises[idx];
+      if (!state.startIso) {
+        state.startIso = new Date().toISOString();
+      }
+
+      var existingCount = state.sets.filter(function(s) { return s.exercise === ex.name; }).length;
+      state.sets.push({
+        id: 's_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        exercise: ex.name,
+        setNumber: existingCount + 1,
+        weight: Number(ex.curWeight) || 0,
+        reps: parseInt(ex.curReps, 10) || 1,
+        note: ex.note || '',
+        loggedAtIso: new Date().toISOString()
+      });
+
+      ex.showExtra = false;
+      state.lastSetId = state.sets[state.sets.length - 1].id;
+      if (!state.loggedView) startRestTimer(ex.restSec, ex.name + ' (Set ' + (existingCount + 1) + ')');
+      saveDraft();
+      renderAll();
+    }
+
+    function removeSet(setId) {
+      if (isLocked()) return;
+      if (!confirm('Remove this logged set?')) return;
+      state.sets = state.sets.filter(function(s) { return s.id !== setId; });
+      // Renumber sets per exercise cleanly
+      var counters = {};
+      for (var i = 0; i < state.sets.length; i++) {
+        var exName = state.sets[i].exercise;
+        counters[exName] = (counters[exName] || 0) + 1;
+        state.sets[i].setNumber = counters[exName];
+      }
+      saveDraft();
+      renderAll();
+    }
+
+    function toggleNote(idx) {
+      if (isLocked()) return;
+      state.exercises[idx].noteOpen = !state.exercises[idx].noteOpen;
+      saveDraft();
+      renderAll();
+    }
+
+    function toggleExtraSet(idx) {
+      if (isLocked()) return;
+      state.exercises[idx].showExtra = true;
+      saveDraft();
+      renderAll();
+    }
+
+    function updateExNote(idx, val) {
+      if (isLocked()) return;
+      state.exercises[idx].note = val;
+      // Sync note onto sets already logged for this exercise
+      var exName = state.exercises[idx].name;
+      for (var i = 0; i < state.sets.length; i++) {
+        if (state.sets[i].exercise === exName) state.sets[i].note = val;
+      }
+      saveDraft();
+    }
+
+    function toggleFlag(key) {
+      if (isLocked()) return;
+      state[key] = !state[key];
+      saveDraft();
+      renderAll();
+    }
+
+    function updateSessionNotes(val) {
+      if (isLocked()) return;
+      state.sessionNotes = val;
+      saveDraft();
+    }
+
+    function resetDraft() {
+      if (isLocked()) return;
+      if (state && state.sandbox) { enterSandbox(); return; }
+      if (!confirm('Clear all logged sets for this session on your phone?')) return;
+      localStorage.removeItem(DRAFT_KEY);
+      dismissRest();
+      releaseWakeLock();
+      loadSessionFromServer(state ? state.sessionNumber : null);
+    }
+
+    /* ==================== FINISH & OFFLINE-SAFE SYNC ==================== */
+    function finishWorkout() {
+      if (!state || state.sets.length === 0 || isUploading) return;
+      if (state.locked) return;
+      if (state.sandbox) {
+        dismissRest();
+        releaseWakeLock();
+        state.sets = [];
+        state.startIso = null;
+        showBanner('ok', 'Sandbox finished. Nothing was sent to the Sheet.');
+        renderAll();
+        return;
+      }
+      var isEdit = !!state.loggedView;
+      if (!confirm(isEdit
+          ? ('Save changes to Session #' + state.sessionNumber + '? Its rows in Exercise Log and Workout Sessions will be replaced with these ' + state.sets.length + ' sets.')
+          : ('Finish Session #' + state.sessionNumber + ' and upload ' + state.sets.length + ' sets to ElliotWorkoutTracker?'))) return;
+
+      var payload = {
+        sessionNumber: state.sessionNumber,
+        routine: state.routine,
+        date: state.today || formatLocalYmd(new Date()),
+        startIso: state.startIso || new Date().toISOString(),
+        endIso: (isEdit && state.endIso) ? state.endIso : new Date().toISOString(),
+        edit: isEdit,
+        warmup: !!state.warmup,
+        cooldown: !!state.cooldown,
+        sessionNotes: state.sessionNotes || '',
+        sets: state.sets.map(function(s) {
+          return {
+            exercise: s.exercise,
+            setNumber: s.setNumber,
+            weight: s.weight,
+            reps: s.reps,
+            note: s.note || '',
+            rir: (s.rir === 0 || s.rir) ? s.rir : '',
+            loggedAtIso: s.loggedAtIso || ''
+          };
+        })
+      };
+
+      // Save to pending queue BEFORE attempting upload so bad gym signal never loses data
+      localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
+      dismissRest();
+      uploadPendingPayload();
+    }
+
+    function uploadPendingPayload() {
+      var payload = readJson(PENDING_KEY);
+      if (!payload || isUploading) return;
+
+      isUploading = true;
+      renderAll();
+      renderPendingBanner();
+
+      if (!navigator.onLine || typeof google === 'undefined' || !google.script || !google.script.run) {
+        isUploading = false;
+        showBanner('warn', 'No signal — Session #' + payload.sessionNumber + ' is safely saved on your phone. Tap Retry when back online.');
+        renderAll();
+        renderPendingBanner();
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          isUploading = false;
+          if (res && res.ok) {
+            localStorage.removeItem(PENDING_KEY);
+            localStorage.removeItem(DRAFT_KEY);
+            releaseWakeLock();
+            renderPendingBanner();
+            var summary = res.alreadyLogged
+              ? res.message
+              : ('Logged Session #' + res.sessionNumber + ': ' + res.setsWritten + ' sets, ' +
+                 Number(res.totalVolume).toLocaleString() + ' lbs, ' + res.durationMin + ' min (' + res.startTime + ' - ' + res.endTime + '). Sync will mark it Completed automatically.');
+            var fbx2 = document.getElementById('finishBox');
+            if (payload.edit) {
+              // Edited a logged session: reload it from the Sheet, locked again.
+              showBanner('ok', 'Saved changes to Session #' + payload.sessionNumber + ' in the Sheet (' + (res.setsWritten || payload.sets.length) + ' sets). Locked again.');
+              state = null;
+              if (fbx2) fbx2.innerHTML = '';
+              document.getElementById('appBody').innerHTML = '<div class="loading">Reloading Session #' + payload.sessionNumber + '...</div>';
+              loadSessionFromServer(payload.sessionNumber);
+            } else {
+              // Logged: lock it, clear the checklists, and show the next workout blank.
+              showBanner('ok', summary + ' Locked ✓ Next workout below.');
+              try { if (window.wcResetChecks) window.wcResetChecks(); } catch (e) {}
+              state = null;
+              if (fbx2) fbx2.innerHTML = '';
+              document.getElementById('appBody').innerHTML = '<div class="loading">Loading next workout...</div>';
+              loadSessionFromServer(null);
+            }
+          } else {
+            showBanner('err', 'Upload failed (data still safe on phone): ' + (res && res.error ? res.error : 'Unknown error'));
+            renderAll();
+            renderPendingBanner();
+          }
+        })
+        .withFailureHandler(function(err) {
+          isUploading = false;
+          showBanner('warn', 'Weak signal — Session #' + payload.sessionNumber + ' is safely saved on your phone. Tap Retry Upload when signal returns.');
+          renderAll();
+          renderPendingBanner();
+        })
+        [payload.edit ? 'updateLoggedWorkoutSession' : 'saveWorkoutSession'](payload);
+    }
+
+    function renderPendingBanner() {
+      var box = document.getElementById('pendingBanner');
+      var pending = readJson(PENDING_KEY);
+      if (!pending) {
+        box.className = 'banner warn';
+        box.innerHTML = '';
+        return;
+      }
+      box.className = 'banner warn show';
+      box.innerHTML =
+        '<div>Unsynced Session #' + pending.sessionNumber + ' (' + pending.sets.length + ' sets) saved safely on phone.</div>' +
+        '<div class="banner-actions">' +
+          '<button class="log-btn" style="min-height:44px;font-size:15px;" onclick="uploadPendingPayload()">' +
+            (isUploading ? 'Uploading...' : 'Retry Upload Now') +
+          '</button>' +
+          '<button class="ghost-btn" onclick="copyBackupJson()">Copy Backup</button>' +
+        '</div>';
+    }
+
+    function copyBackupJson() {
+      var data = readJson(PENDING_KEY) || state;
+      var txt = JSON.stringify(data, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function() {
+          showBanner('ok', 'Workout JSON copied to clipboard.');
+        }).catch(function() { prompt('Copy backup JSON:', txt); });
+      } else {
+        prompt('Copy backup JSON:', txt);
+      }
+    }
+
+    /* ==================== TIMERS, SOUND, VIBRATE, WAKE LOCK ==================== */
+    function startRestTimer(seconds, label) {
+      state.restTotalSec = seconds;
+      state.restEndMs = Date.now() + seconds * 1000;
+      state.restLabel = label;
+      restNotified = false;
+    }
+
+    function adjustRest(deltaSec) {
+      if (!state || !state.restEndMs) return;
+      state.restEndMs = Math.max(Date.now(), state.restEndMs + deltaSec * 1000);
+      if (deltaSec > 0) {
+        state.restTotalSec = Math.max(state.restTotalSec, Math.ceil((state.restEndMs - Date.now()) / 1000));
+        restNotified = false;
+      }
+      saveDraft();
+      tickClocks();
+    }
+
+    /* Effort after each set: Easy = 3+ reps left, Solid = 2, Hard = 1, Max = 0. Saved to the RIR column; weight only goes up when no set was Max. */
+    function rirLabel_(v) { return ({ 3: 'easy', 2: 'solid', 1: 'hard', 0: 'max' })[v] || ''; }
+
+    function updateRirRow() {
+      var row = document.getElementById('rirRow');
+      if (!row) return;
+      var ls = (state && state.lastSetId && !state.locked) ? state.sets.filter(function(x) { return x.id === state.lastSetId; })[0] : null;
+      row.style.display = (ls && (ls.rir === undefined || ls.rir === null)) ? 'flex' : 'none';
+    }
+
+    function rateLastSet(v) {
+      if (!state || state.locked) return;
+      var ls = state.sets.filter(function(x) { return x.id === state.lastSetId; })[0];
+      if (!ls) return;
+      ls.rir = v;
+      saveDraft();
+      updateRirRow();
+      renderAll();
+    }
+
+    function dismissRest() {
+      if (state) {
+        state.restEndMs = null;
+        state.restTotalSec = 0;
+        saveDraft();
+      }
+      document.getElementById('restDock').className = 'rest-dock';
+    }
+
+    function tickClocks() {
+      if (!state) return;
+      updateRirRow();
+
+      // Session clock
+      var clockEl = document.getElementById('sessionClock');
+      if (state.startIso) {
+        var elapsedSec = Math.max(0, Math.floor((Date.now() - new Date(state.startIso).getTime()) / 1000));
+        clockEl.textContent = formatMMSS(elapsedSec);
+        clockEl.className = 'clock-val';
+      } else {
+        clockEl.textContent = '00:00';
+        clockEl.className = 'clock-val idle';
+      }
+
+      // Rest timer
+      var dock = document.getElementById('restDock');
+      if (!state.restEndMs) {
+        dock.className = 'rest-dock';
+        return;
+      }
+
+      var remMs = state.restEndMs - Date.now();
+      var remSec = Math.max(0, Math.ceil(remMs / 1000));
+      var pct = state.restTotalSec > 0 ? Math.max(0, Math.min(100, (remMs / (state.restTotalSec * 1000)) * 100)) : 0;
+
+      document.getElementById('restBarFill').style.width = pct + '%';
+      document.getElementById('restTime').textContent = remSec > 0 ? formatMMSS(remSec) : 'GO!';
+      document.getElementById('restSub').textContent = remSec > 0 ? ('Rest • ' + state.restLabel) : ('Rest over • Start next set');
+      document.getElementById('restSkipBtn').textContent = remSec > 0 ? 'Skip' : 'Done';
+
+      if (remSec <= 0) {
+        dock.className = 'rest-dock show done';
+        if (!restNotified) {
+          restNotified = true;
+          triggerRestOverAlert();
+        }
+      } else {
+        dock.className = 'rest-dock show';
+      }
+    }
+
+    /* ---- Rest-over sound ----
+       1) A pre-rendered WAV chime in an <audio> element, primed (muted play/pause) on taps so iPhone Safari
+          allows it to play later without a tap. Media audio plays even with the silent switch on.
+       2) Fallback: Web Audio beeps if the <audio> play is refused. */
+    function getChimeEl() {
+      if (chimeEl) return chimeEl;
+      try {
+        chimeEl = new Audio(buildChimeWavUri());
+        chimeEl.preload = 'auto';
+        chimeEl.setAttribute('playsinline', '');
+        chimeEl.load();
+      } catch (e) { chimeEl = null; }
+      return chimeEl;
+    }
+
+    function buildChimeWavUri() {
+      var rate = 22050, dur = 1.85, n = Math.floor(rate * dur);
+      var buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+      function str(o, t) { for (var i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); }
+      str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      str(36, 'data'); dv.setUint32(40, n * 2, true);
+      var beeps = [[0, 880], [0.28, 880], [0.56, 1046.5], [1.0, 880], [1.28, 880], [1.56, 1046.5]];
+      for (var i = 0; i < n; i++) {
+        var t = i / rate, v = 0;
+        for (var b = 0; b < beeps.length; b++) {
+          var dt = t - beeps[b][0];
+          if (dt >= 0 && dt < 0.24) {
+            var env = Math.min(1, dt / 0.01) * Math.max(0, 1 - dt / 0.24);
+            var ph = 2 * Math.PI * beeps[b][1] * dt;
+            v += (Math.sin(ph) + 0.35 * Math.sin(2 * ph)) * env;
+          }
+        }
+        dv.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, v * 0.72)) * 32767), true);
+      }
+      var bytes = new Uint8Array(buf), bin = '';
+      for (var j = 0; j < bytes.length; j += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(j, j + 8192));
+      return 'data:audio/wav;base64,' + btoa(bin);
+    }
+
+    function primeChime() {
+      var a = getChimeEl();
+      if (!a || !a.paused) return;
+      try {
+        a.muted = true;
+        var p = a.play();
+        var finish = function() { try { a.pause(); a.currentTime = 0; } catch (e) {} a.muted = false; chimePrimed = true; };
+        if (p && typeof p.then === 'function') p.then(finish).catch(function() { a.muted = false; });
+        else finish();
+      } catch (e) { a.muted = false; }
+    }
+
+    function primeOnAnyTap() {
+      if (!chimePrimed || !audioCtx || audioCtx.state !== 'running') unlockAudio();
+    }
+
+    function unlockAudio() {
+      primeChime();
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state !== 'running') {
+          audioCtx.resume().catch(function() {});
+        }
+        // Play a 1-sample silent buffer on tap so iOS Safari unlocks Web Audio for the fallback.
+        var buf = audioCtx.createBuffer(1, 1, 22050);
+        var src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+
+    function playRestChime() {
+      var a = getChimeEl();
+      if (a) {
+        try {
+          a.muted = false;
+          try { a.currentTime = 0; } catch (e0) {}
+          var p = a.play();
+          if (p && typeof p.then === 'function') p.catch(function() { playWebAudioChime(); });
+          return;
+        } catch (e) {}
+      }
+      playWebAudioChime();
+    }
+
+    function playWebAudioChime() {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx && AC) audioCtx = new AC();
+        if (audioCtx) {
+          var playChime = function() {
+            var now = audioCtx.currentTime;
+            [0, 0.24, 0.48].forEach(function(offset, i) {
+              var osc = audioCtx.createOscillator();
+              var gain = audioCtx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.value = i === 2 ? 1046.5 : 880;
+              gain.gain.setValueAtTime(0.001, now + offset);
+              gain.gain.exponentialRampToValueAtTime(0.55, now + offset + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.21);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(now + offset);
+              osc.stop(now + offset + 0.22);
+            });
+          };
+          if (audioCtx.state !== 'running') {
+            audioCtx.resume().then(playChime).catch(function() {});
+          } else {
+            playChime();
+          }
+        }
+      } catch (e) {}
+
+    }
+
+    function triggerRestOverAlert() {
+      // 1. Vibrate (Android / supported browsers)
+      try {
+        if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]);
+      } catch (e) {}
+
+      // 2. Sound
+      playRestChime();
+
+      // 3. Visual flash (works even with iPhone mute switch on)
+      var flash = document.getElementById('restFlash');
+      flash.classList.add('active');
+      setTimeout(function() { flash.classList.remove('active'); }, 450);
+      setTimeout(function() { flash.classList.add('active'); }, 650);
+      setTimeout(function() { flash.classList.remove('active'); }, 1100);
+    }
+
+    function requestWakeLock() {
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      navigator.wakeLock.request('screen').then(function(sentinel) {
+        wakeLock = sentinel;
+        var pill = document.getElementById('wakePill');
+        pill.textContent = 'Screen: Awake';
+        pill.className = 'pill awake';
+        sentinel.addEventListener('release', function() {
+          wakeLock = null;
+          pill.textContent = 'Screen: Auto';
+          pill.className = 'pill';
+        });
+      }).catch(function() {
+        // Silently ignore if iframe sandbox blocks Wake Lock
+      });
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        try { wakeLock.release(); } catch (e) {}
+        wakeLock = null;
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible' && audioCtx && audioCtx.state !== 'running') {
+        try { audioCtx.resume().catch(function() {}); } catch (e) {}
+      }
+      if (document.visibilityState === 'visible' && state && state.startIso) {
+        requestWakeLock();
+        tickClocks();
+      }
+    }
+
+    /* ==================== UTILS ==================== */
+    function saveDraft() {
+      if (state && (state.loggedView || state.sandbox)) return; // logged sessions live in the Sheet; sandbox is never saved
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function readJson(key) {
+      try {
+        var raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function showBanner(type, text) {
+      var el = document.getElementById('statusBanner');
+      el.className = 'banner ' + type + ' show';
+      el.textContent = text;
+    }
+
+    function formatMMSS(totalSec) {
+      var m = Math.floor(totalSec / 60);
+      var s = totalSec % 60;
+      return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function formatLocalYmd(d) {
+      return d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, function(ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+      });
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+  </script>
+</body>
+</html>
+  </body>
+</html>

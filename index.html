@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Workouts" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>Workouts</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --bar: #10141c;
+      --line: #232c3d;
+      --text: #f3f5f8;
+      --muted: #8b949e;
+      --green: #22c55e;
+      --red: #f87171;
+      --tab-h: 58px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    #frames { position: fixed; top: 0; left: 0; right: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); }
+    #frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); display: none; }
+    #frames iframe.on { display: block; }
+    nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--bar); border-top: 1px solid var(--line); display: flex; }
+    [hidden] { display: none !important; }
+    nav button { flex: 1; background: none; border: 0; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; }
+    nav button svg { width: 24px; height: 24px; }
+    nav button.on { color: var(--green); }
+    nav button.gear { flex: 0 0 64px; }
+    .sheet { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; justify-content: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); z-index: 10; }
+    .sheet.on { display: flex; }
+    .sheet h1 { font-size: 26px; margin: 0 0 8px; }
+    .sheet p { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 16px; }
+    .sheet textarea { width: 100%; min-height: 110px; background: #141923; color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: 14px ui-monospace, Menlo, monospace; resize: none; }
+    .btn { display: block; width: 100%; margin-top: 12px; padding: 15px; border-radius: 12px; border: 0; font: inherit; font-size: 17px; font-weight: 700; background: var(--green); color: #04120a; }
+    .btn.ghost { background: #1c2433; color: var(--text); border: 1px solid var(--line); }
+    .msg { min-height: 22px; margin-top: 12px; font-size: 14px; }
+    .msg.err { color: var(--red); }
+    .msg.ok { color: var(--green); }
+  </style>
+</head>
+<body>
+  <div id="frames">
+    <iframe id="f-log" title="Workout logger"></iframe>
+    <iframe id="f-progress" title="Progress dashboard"></iframe>
+  </div>
+
+  <nav id="tabs" hidden>
+    <button id="t-log" class="on" aria-label="Log workout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>
+      Log
+    </button>
+    <button id="t-progress" aria-label="Progress dashboards">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      Progress
+    </button>
+    <button id="t-gear" class="gear" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </nav>
+
+  <section class="sheet" id="setup">
+    <h1>Connect your tracker</h1>
+    <p>Paste the setup code once. It's saved only on this phone and links the app to your Google Sheet.</p>
+    <textarea id="code" placeholder="Paste setup code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <button class="btn" id="connect">Connect</button>
+    <button class="btn ghost" id="cancelSetup" hidden>Cancel</button>
+    <div class="msg" id="setupMsg"></div>
+  </section>
+
+  <section class="sheet" id="settings">
+    <h1>Settings</h1>
+    <p id="status">Connected to your Google Sheet.</p>
+    <button class="btn ghost" id="reload">Reload app</button>
+    <button class="btn ghost" id="changeCode">Change setup code</button>
+    <button class="btn" id="closeSettings">Done</button>
+  </section>
+
+  <script src="api.js"></script>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var frames = { log: $('f-log'), progress: $('f-progress') };
+      var pages = { log: 'logger.html', progress: 'progress.html' };
+      var current = 'log';
+
+      function show(tab) {
+        if (!frames[tab].getAttribute('src')) frames[tab].setAttribute('src', pages[tab]);
+        Object.keys(frames).forEach(function (k) { frames[k].classList.toggle('on', k === tab); });
+        $('t-log').classList.toggle('on', tab === 'log');
+        $('t-progress').classList.toggle('on', tab === 'progress');
+        current = tab;
+      }
+
+      function tap(tab) {
+        // Tapping the tab you're already on reloads it.
+        if (tab === current && frames[tab].getAttribute('src')) { frames[tab].contentWindow.location.reload(); return; }
+        show(tab);
+      }
+
+      function startApp() {
+        $('setup').classList.remove('on');
+        $('tabs').hidden = false;
+        show('log');
+      }
+
+      function openSetup(canCancel) {
+        $('code').value = '';
+        $('setupMsg').textContent = '';
+        $('setupMsg').className = 'msg';
+        $('cancelSetup').hidden = !canCancel;
+        $('settings').classList.remove('on');
+        $('setup').classList.add('on');
+      }
+
+      $('connect').addEventListener('click', function () {
+        var msg = $('setupMsg');
+        var cfg;
+        try { cfg = window.waConfig.parse($('code').value); }
+        catch (e) { msg.className = 'msg err'; msg.textContent = 'That setup code is not valid. Copy the whole code and try again.'; return; }
+        var previous = window.waConfig.get();
+        window.waConfig.set(cfg);
+        msg.className = 'msg'; msg.textContent = 'Checking connection...';
+        window.waCall('getAppFragments', []).then(function (r) {
+          try { if (r && r.logger) localStorage.setItem('wa_frag_v1', r.logger); } catch (e) {}
+          msg.className = 'msg ok'; msg.textContent = 'Connected.';
+          Object.keys(frames).forEach(function (k) { frames[k].removeAttribute('src'); });
+          setTimeout(startApp, 400);
+        }, function (err) {
+          if (previous) window.waConfig.set(previous); else window.waConfig.clear();
+          msg.className = 'msg err';
+          msg.textContent = /unauthorized/.test(String(err && err.message)) ? 'The tracker rejected that code. Check you copied the latest one.' : 'Could not reach your tracker. Check your connection and try again.';
+        });
+      });
+
+      $('cancelSetup').addEventListener('click', function () { $('setup').classList.remove('on'); });
+      $('t-log').addEventListener('click', function () { tap('log'); });
+      $('t-progress').addEventListener('click', function () { tap('progress'); });
+      $('t-gear').addEventListener('click', function () { $('settings').classList.add('on'); });
+      $('closeSettings').addEventListener('click', function () { $('settings').classList.remove('on'); });
+      $('changeCode').addEventListener('click', function () { openSetup(true); });
+      $('reload').addEventListener('click', function () { location.reload(); });
+
+      if (window.waConfig.get()) startApp(); else openSetup(false);
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+      }
+    })();
+  </script>
+</body>
+</html>

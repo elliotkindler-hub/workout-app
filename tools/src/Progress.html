@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0e11" />
+  <title>Fitness Progress</title>
+  <?!= HtmlService.createHtmlOutputFromFile('ProgressStyles').getContent(); ?>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div>
+        <div class="brand">FITNESS PROGRESS</div>
+        <div class="subtitle" id="hdrSub">Loading dashboards...</div>
+      </div>
+      <div class="seg-toggle" role="tablist" aria-label="Dashboard View">
+        <button class="seg-btn active" id="btnMonthly" onclick="setView('monthly')">Monthly</button>
+        <button class="seg-btn" id="btnAllTime" onclick="setView('alltime')">All-Time</button>
+      </div>
+    </div>
+    <div class="month-bar" id="monthBar">
+      <label class="month-lbl" for="monthSelect">Month</label>
+      <select class="month-select" id="monthSelect" onchange="onMonthChange(this.value)"></select>
+      <span class="refresh-pill" id="syncBadge">Live Sheet</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errBanner" class="banner err" style="display:none;"></div>
+    <div id="appContent">
+      <div class="loading">Loading Monthly &amp; All-Time Dashboards...</div>
+    </div>
+  </main>
+
+  <?!= HtmlService.createHtmlOutputFromFile('ProgressScript').getContent(); ?>
+  <?!= HtmlService.createHtmlOutputFromFile('ProgressCoach').getContent(); ?>
+</body>
+</html>
