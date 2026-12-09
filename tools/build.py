@@ -14,6 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "src"
 
 API_TAG = '<script src="api.js"></script>'
+SENTRY_TAG = '<script src="https://js.sentry-cdn.com/89ad4d79b25357a565ca0110797208a1.min.js" crossorigin="anonymous"></script>'
 
 FRAGMENT_LOADER = """
 <script>
@@ -55,7 +56,7 @@ FRAGMENT_LOADER = """
 def add_api_tag(s):
     charset = '<meta charset="utf-8" />'
     assert charset in s, "charset meta not found"
-    return s.replace(charset, charset + "\n  " + API_TAG, 1)
+    return s.replace(charset, charset + "\n  " + SENTRY_TAG + "\n  " + API_TAG, 1)
 
 
 def build_logger():
