@@ -21,7 +21,9 @@ Elliot wants every build to use these where they help. Never commit their secret
 
 - **Sentry** (project `workout-app`, org `elliot-kindler`): error monitoring via the loader script in every page's
   `<head>` (added by `tools/build.py` as `SENTRY_TAG`). Keep it on any new page. The loader key is public.
-- **Supabase** (org "Elliot Kindler", project `workout-beta`): planned sign-in and database for the multi-user beta.
+- **Multi-user beta = LiftLogger** (private repo `elliotkindler-hub/liftlogger`): live on Cloudflare Workers + D1 with
+  passkey sign-in (`liftlogger.elliot-kindler.workers.dev`, staging `liftlogger-staging...`). It does not use Supabase.
+  A Supabase project `workout-beta` exists (org "Elliot Kindler") but is unused unless Elliot decides to move the beta.
   Do not move this personal app off the Google Sheet; the Sheet stays the only data store here (rule 6).
 - **Google Search Console + Bing Webmaster Tools**: elliotkindler.com is verified in both. Ship a `sitemap.xml`
   for the personal site and submit it in both.
