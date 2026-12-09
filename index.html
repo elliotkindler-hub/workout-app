@@ -96,9 +96,16 @@
       var frames = { today: $('f-today'), log: $('f-log'), progress: $('f-progress') };
       var pages = { today: 'today.html', log: 'logger.html', progress: 'progress.html' };
       var current = 'today';
+      var dirty = { today: false, progress: false };
 
       function show(tab) {
-        if (!frames[tab].getAttribute('src')) frames[tab].setAttribute('src', pages[tab]);
+        if (!frames[tab].getAttribute('src')) {
+          frames[tab].setAttribute('src', pages[tab]);
+          if (dirty[tab]) dirty[tab] = false;
+        } else if (dirty[tab]) {
+          dirty[tab] = false;
+          frames[tab].contentWindow.location.reload();
+        }
         Object.keys(frames).forEach(function (k) { frames[k].classList.toggle('on', k === tab); });
         $('t-today').classList.toggle('on', tab === 'today');
         $('t-log').classList.toggle('on', tab === 'log');
@@ -107,10 +114,20 @@
       }
 
       function tap(tab) {
-        // Tapping the tab you're already on reloads it.
-        if (tab === current && frames[tab].getAttribute('src')) { frames[tab].contentWindow.location.reload(); return; }
+        // Tapping Today or Progress again refreshes it; keep Log safe from accidental reloads during a workout.
+        if (tab === current && frames[tab].getAttribute('src')) {
+          if (tab !== 'log') frames[tab].contentWindow.location.reload();
+          return;
+        }
         show(tab);
       }
+
+      window.addEventListener('message', function (e) {
+        if (e.origin === location.origin && e.data && e.data.type === 'wa_workout_synced') {
+          dirty.today = true;
+          dirty.progress = true;
+        }
+      });
 
       function startApp() {
         $('setup').classList.remove('on');

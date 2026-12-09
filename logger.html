@@ -588,6 +588,8 @@
     html body .wc-card.wc-folded .wc-title::after { content: ' \2713  Done \00B7  tap to open'; color: var(--green); font-size: 13px; font-weight: 700; }
     html body .wc-card.wc-folded { opacity: 0.78; }
     html body .wc-tm.run { box-shadow: 0 0 0 4px rgba(43, 212, 125, 0.18), 0 0 18px rgba(43, 212, 125, 0.35); }
+    .pill.step-toggle { cursor: pointer; color: var(--text); font-family: inherit; }
+    .pill.step-toggle:active { background: var(--surface-active); }
   </style>
 </head>
 <body>
@@ -608,6 +610,7 @@
       <span class="pill" id="weekPill">Week —</span>
       <span class="pill deload" id="deloadPill" style="display:none;">DELOAD</span>
       <span class="pill" id="wakePill">Screen: Auto</span>
+      <button class="pill step-toggle" id="stepPill" type="button" onclick="toggleWeightStep()" title="Toggle weight increment">±5 lb</button>
       <span class="pill offline" id="netPill" style="display:none;">OFFLINE</span>
       <select class="session-select" id="sessionSwitcher" style="display:none;" aria-label="Switch session"></select>
     </div>
@@ -653,6 +656,13 @@
   <script>
     var DRAFT_KEY = 'elliot_workout_draft_v1';
     var PENDING_KEY = 'elliot_workout_pending_v1';
+    var WEIGHT_STEP_KEY = 'elliot_weight_step_v1';
+    var weightStep = (function () {
+      try {
+        var v = parseFloat(localStorage.getItem(WEIGHT_STEP_KEY));
+        return (v === 2.5 || v === 5) ? v : 5;
+      } catch (e) { return 5; }
+    })();
 
     var state = null;       // Active workout state saved to localStorage
     var upcomingList = [];  // Upcoming planned sessions for switcher
@@ -670,7 +680,8 @@
     /* ==================== INIT ==================== */
     window.addEventListener('load', function() {
       updateNetStatus();
-      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); uploadPendingPayload(); });
+      updateStepPill();
+      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); if (readPendingQueue().length) uploadPendingPayload(); });
       window.addEventListener('offline', updateNetStatus);
       document.addEventListener('visibilitychange', handleVisibilityChange);
       // Any tap re-primes the timer sound so iPhone Safari lets it play later without a tap.
@@ -678,7 +689,7 @@
       document.addEventListener('click', primeOnAnyTap, true);
       getChimeEl();
       // Offline-saved workout: send it to the Sheet automatically once the app is open with signal.
-      setTimeout(function() { if (navigator.onLine && readJson(PENDING_KEY)) uploadPendingPayload(); }, 1500);
+      setTimeout(function() { if (navigator.onLine && readPendingQueue().length) uploadPendingPayload(); }, 1500);
 
       renderPendingBanner();
       loadSessionFromServer(null);
@@ -738,8 +749,36 @@
       // Resume in-progress phone draft if it matches the same Session #
       if (saved && saved.sessionNumber === s.sessionNumber && saved.exercises && saved.exercises.length) {
         state = saved;
-        var srvEx = s.exercises || []; state.exercises = srvEx.map(function (ex) { return saved.exercises.filter(function (d) { return d.name === ex.name && d.curWeight != null; })[0] || { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, targetSets: ex.targetSets, cue: ex.cue, restSec: ex.restSec, isCompound: !!ex.isCompound, curWeight: ex.targetWeight, curReps: ex.targetReps, note: '', noteOpen: false, showExtra: false }; }).concat(saved.exercises.filter(function (d) { return !srvEx.some(function (ex) { return ex.name === d.name; }); }));
+        state.plannedDate = s.plannedDate;
+        state.blockWeek = s.blockWeek;
+        state.isDeload = !!s.isDeload;
+        state.contextNote = s.contextNote || '';
+        state.targetsSource = s.targetsSource || '';
+        var srvEx = s.exercises || [];
+        state.exercises = srvEx.map(function (ex) {
+          var prev = saved.exercises.filter(function (d) { return d.name === ex.name && d.curWeight != null; })[0];
+          if (prev) {
+            return {
+              name: ex.name,
+              targetWeight: ex.targetWeight,
+              targetReps: ex.targetReps,
+              repsDisplay: ex.repsDisplay,
+              targetSets: ex.targetSets,
+              cue: ex.cue,
+              restSec: ex.restSec,
+              isCompound: !!ex.isCompound,
+              curWeight: prev.curWeight,
+              curReps: prev.curReps,
+              note: prev.note || '',
+              noteOpen: !!prev.noteOpen,
+              showExtra: !!prev.showExtra,
+              expanded: !!prev.expanded
+            };
+          }
+          return { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, targetSets: ex.targetSets, cue: ex.cue, restSec: ex.restSec, isCompound: !!ex.isCompound, curWeight: ex.targetWeight, curReps: ex.targetReps, note: '', noteOpen: false, showExtra: false };
+        }).concat(saved.exercises.filter(function (d) { return !srvEx.some(function (ex) { return ex.name === d.name; }); }));
         state.alreadyLogged = !!res.alreadyLogged;
+        saveDraft();
         if (saved.sets && saved.sets.length) {
           showBanner('ok', 'Resumed in-progress Session #' + s.sessionNumber + ' from phone storage.');
         }
@@ -1037,21 +1076,21 @@
               '<div class="stepper-group">' +
                 '<div class="stepper-label">Weight (lb)</div>' +
                 '<div class="stepper-bar">' +
-                  '<button class="step-btn" onclick="stepWeight(' + idx + ', -5)">&minus;</button>' +
-                  '<input class="step-val" type="number" inputmode="decimal" value="' + ex.curWeight + '" onchange="setWeightManual(' + idx + ', this.value)" />' +
-                  '<button class="step-btn" onclick="stepWeight(' + idx + ', 5)">+</button>' +
+                  '<button class="step-btn" onclick="stepWeight(' + idx + ', -1)">&minus;</button>' +
+                  '<input class="step-val" id="w-in-' + idx + '" type="number" inputmode="decimal" value="' + ex.curWeight + '" onchange="setWeightManual(' + idx + ', this.value)" />' +
+                  '<button class="step-btn" onclick="stepWeight(' + idx + ', 1)">+</button>' +
                 '</div>' +
               '</div>' +
               '<div class="stepper-group">' +
                 '<div class="stepper-label">Reps</div>' +
                 '<div class="stepper-bar">' +
                   '<button class="step-btn" onclick="stepReps(' + idx + ', -1)">&minus;</button>' +
-                  '<input class="step-val" type="number" inputmode="numeric" value="' + ex.curReps + '" onchange="setRepsManual(' + idx + ', this.value)" />' +
+                  '<input class="step-val" id="r-in-' + idx + '" type="number" inputmode="numeric" value="' + ex.curReps + '" onchange="setRepsManual(' + idx + ', this.value)" />' +
                   '<button class="step-btn" onclick="stepReps(' + idx + ', 1)">+</button>' +
                 '</div>' +
               '</div>' +
             '</div>' +
-            '<button class="log-btn" onclick="logSet(' + idx + ')">LOG SET ' + nextSetNum + ' &nbsp;&bull;&nbsp; ' + ex.curWeight + ' lb &times; ' + ex.curReps + '</button>' +
+            '<button class="log-btn" id="log-btn-' + idx + '" onclick="logSet(' + idx + ')">LOG SET ' + nextSetNum + ' &nbsp;&bull;&nbsp; ' + ex.curWeight + ' lb &times; ' + ex.curReps + '</button>' +
           '</div>';
       }
 
@@ -1140,21 +1179,46 @@
     }
 
     /* ==================== ACTIONS ==================== */
-    function stepWeight(idx, delta) {
+    function updateStepPill() {
+      var el = document.getElementById('stepPill');
+      if (el) el.textContent = '±' + weightStep + ' lb';
+    }
+
+    function toggleWeightStep() {
+      weightStep = (weightStep === 5) ? 2.5 : 5;
+      try { localStorage.setItem(WEIGHT_STEP_KEY, String(weightStep)); } catch (e) {}
+      updateStepPill();
+    }
+
+    function syncExerciseControls_(idx) {
+      var ex = state.exercises[idx];
+      var wEl = document.getElementById('w-in-' + idx);
+      var rEl = document.getElementById('r-in-' + idx);
+      var bEl = document.getElementById('log-btn-' + idx);
+      if (wEl) wEl.value = ex.curWeight;
+      if (rEl) rEl.value = ex.curReps;
+      if (bEl) {
+        var nextSetNum = state.sets.filter(function(s) { return s.exercise === ex.name; }).length + 1;
+        bEl.innerHTML = 'LOG SET ' + nextSetNum + ' &nbsp;&bull;&nbsp; ' + ex.curWeight + ' lb &times; ' + ex.curReps;
+      }
+    }
+
+    function stepWeight(idx, dir) {
       if (isLocked()) return;
       unlockAudio();
       var ex = state.exercises[idx];
+      var delta = dir * weightStep;
       ex.curWeight = Math.max(0, Math.round((Number(ex.curWeight || 0) + delta) * 10) / 10);
       saveDraft();
-      renderAll();
+      syncExerciseControls_(idx);
     }
 
     function setWeightManual(idx, val) {
       if (isLocked()) return;
       var n = parseFloat(val);
-      state.exercises[idx].curWeight = isNaN(n) ? 0 : Math.max(0, n);
+      state.exercises[idx].curWeight = isNaN(n) ? 0 : Math.max(0, Math.round(n * 10) / 10);
       saveDraft();
-      renderAll();
+      syncExerciseControls_(idx);
     }
 
     function stepReps(idx, delta) {
@@ -1163,7 +1227,7 @@
       var ex = state.exercises[idx];
       ex.curReps = Math.max(1, (parseInt(ex.curReps, 10) || 1) + delta);
       saveDraft();
-      renderAll();
+      syncExerciseControls_(idx);
     }
 
     function setRepsManual(idx, val) {
@@ -1171,7 +1235,7 @@
       var n = parseInt(val, 10);
       state.exercises[idx].curReps = isNaN(n) ? 1 : Math.max(1, n);
       saveDraft();
-      renderAll();
+      syncExerciseControls_(idx);
     }
 
     function logSet(idx) {
@@ -1306,15 +1370,46 @@
         })
       };
 
-      // Save to pending queue BEFORE attempting upload so bad gym signal never loses data
-      localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
+      // Enqueue into persistent offline queue BEFORE attempting upload so bad gym signal never loses data
+      enqueuePendingPayload(payload);
       dismissRest();
       uploadPendingPayload();
     }
 
+    function readPendingQueue() {
+      var raw = readJson(PENDING_KEY);
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw;
+      return [raw]; // migrate legacy single-object pending entry
+    }
+
+    function writePendingQueue(q) {
+      try {
+        if (!q || !q.length) localStorage.removeItem(PENDING_KEY);
+        else localStorage.setItem(PENDING_KEY, JSON.stringify(q));
+      } catch (e) {}
+    }
+
+    function enqueuePendingPayload(payload) {
+      var q = readPendingQueue().filter(function (item) {
+        return !(item.sessionNumber === payload.sessionNumber && !!item.edit === !!payload.edit);
+      });
+      q.push(payload);
+      writePendingQueue(q);
+    }
+
+    function notifyParentSynced() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'wa_workout_synced' }, location.origin);
+        }
+      } catch (e) {}
+    }
+
     function uploadPendingPayload() {
-      var payload = readJson(PENDING_KEY);
-      if (!payload || isUploading) return;
+      var queue = readPendingQueue();
+      if (!queue.length || isUploading) return;
+      var payload = queue[0];
 
       isUploading = true;
       renderAll();
@@ -1332,10 +1427,21 @@
         .withSuccessHandler(function(res) {
           isUploading = false;
           if (res && res.ok) {
-            localStorage.removeItem(PENDING_KEY);
-            localStorage.removeItem(DRAFT_KEY);
+            var remaining = readPendingQueue().slice(1);
+            writePendingQueue(remaining);
+            if (!payload.edit) {
+              var draft = readJson(DRAFT_KEY);
+              if (!draft || draft.sessionNumber === payload.sessionNumber) {
+                localStorage.removeItem(DRAFT_KEY);
+              }
+            }
+            notifyParentSynced();
             releaseWakeLock();
             renderPendingBanner();
+            if (remaining.length > 0) {
+              uploadPendingPayload();
+              return;
+            }
             var summary = res.alreadyLogged
               ? res.message
               : ('Logged Session #' + res.sessionNumber + ': ' + res.setsWritten + ' sets, ' +
@@ -1374,15 +1480,18 @@
 
     function renderPendingBanner() {
       var box = document.getElementById('pendingBanner');
-      var pending = readJson(PENDING_KEY);
-      if (!pending) {
+      var queue = readPendingQueue();
+      if (!queue.length) {
         box.className = 'banner warn';
         box.innerHTML = '';
         return;
       }
+      var label = queue.length === 1
+        ? ('Unsynced Session #' + queue[0].sessionNumber + ' (' + queue[0].sets.length + ' sets) saved safely on phone.')
+        : (queue.length + ' unsynced sessions (' + queue.map(function (p) { return '#' + p.sessionNumber; }).join(', ') + ') saved safely on phone.');
       box.className = 'banner warn show';
       box.innerHTML =
-        '<div>Unsynced Session #' + pending.sessionNumber + ' (' + pending.sets.length + ' sets) saved safely on phone.</div>' +
+        '<div>' + escapeHtml(label) + '</div>' +
         '<div class="banner-actions">' +
           '<button class="log-btn" style="min-height:44px;font-size:15px;" onclick="uploadPendingPayload()">' +
             (isUploading ? 'Uploading...' : 'Retry Upload Now') +
@@ -1392,7 +1501,8 @@
     }
 
     function copyBackupJson() {
-      var data = readJson(PENDING_KEY) || state;
+      var queue = readPendingQueue();
+      var data = queue.length ? (queue.length === 1 ? queue[0] : queue) : state;
       var txt = JSON.stringify(data, null, 2);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(function() {
@@ -1455,10 +1565,11 @@
       if (!state) return;
       updateRirRow();
 
-      // Session clock
+      // Session clock (freeze at endIso for logged/locked sessions)
       var clockEl = document.getElementById('sessionClock');
       if (state.startIso) {
-        var elapsedSec = Math.max(0, Math.floor((Date.now() - new Date(state.startIso).getTime()) / 1000));
+        var endMs = state.endIso ? new Date(state.endIso).getTime() : Date.now();
+        var elapsedSec = Math.max(0, Math.floor((endMs - new Date(state.startIso).getTime()) / 1000));
         clockEl.textContent = formatMMSS(elapsedSec);
         clockEl.className = 'clock-val';
       } else {

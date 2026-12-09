@@ -439,6 +439,7 @@
     data: null,
     loading: false
   };
+  var loadSeq = 0;
 
   var BODY_METRICS = [
     { key: 'weight',   label: 'Weight',             unit: 'lbs',  dec: 1, good: 'down', color: '#3aa0ff' },
@@ -547,10 +548,12 @@
   }
 
   function loadData(month) {
+    var seq = ++loadSeq;
     appState.loading = true; if (!month && !appState.data) { try { var cached = JSON.parse(localStorage.getItem('paLast') || 'null'); if (cached && cached.ok) { appState.data = cached; populateMonths(cached.months, cached.monthly.month); render(); } } catch (ce) {} }
     document.getElementById('syncBadge').textContent = 'Syncing...';
     google.script.run
       .withSuccessHandler(function (res) {
+        if (seq !== loadSeq) return;
         appState.loading = false;
         if (!res || !res.ok) {
           showErr(res && res.error ? res.error : 'Failed to load dashboard data.');
@@ -563,6 +566,7 @@
         render();
       })
       .withFailureHandler(function (err) {
+        if (seq !== loadSeq) return;
         appState.loading = false;
         document.getElementById('syncBadge').textContent = 'Error';
         showErr(err && err.message ? err.message : 'Unable to reach Apps Script server.');
@@ -1016,13 +1020,31 @@
   </style>
   <script>
   (function () {
-  var PX = { data: null, month: null, loading: null };
+  var PX = { data: null, month: null, loading: null, seq: 0 };
   try { var c0 = JSON.parse(localStorage.getItem('pxLast') || 'null'); if (c0 && c0.ok) { PX.data = c0; PX.month = c0.steps ? c0.steps.month : null; } } catch (e) {}
   function E(s) { return typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/</g, '').replace(/>/g, ''); }
   function fmt(n) { return n == null ? '-' : Number(n).toLocaleString('en-US'); }
   function view() { return (typeof appState !== 'undefined' && appState && appState.view) || 'monthly'; }
   function curMonth() { var s = document.getElementById('monthSelect'); return s && s.value ? s.value : ''; }
-  function fetchX(m) { if (PX.loading === m) return; PX.loading = m; google.script.run.withSuccessHandler(function (r) { PX.loading = null; if (r && r.ok) { PX.data = r; PX.month = m || (r.steps && r.steps.month); try { localStorage.setItem('pxLast', JSON.stringify(r)); } catch (e) {} decorate(); } }).withFailureHandler(function () { PX.loading = null; }).getProgressExtras(m); }
+  function fetchX(m) {
+    var reqMonth = m || '';
+    if (PX.loading === reqMonth) return;
+    PX.loading = reqMonth;
+    var seq = ++PX.seq;
+    google.script.run.withSuccessHandler(function (r) {
+      if (seq !== PX.seq) return;
+      PX.loading = null;
+      if (r && r.ok) {
+        PX.data = r;
+        PX.month = reqMonth || (r.steps && r.steps.month) || null;
+        try { localStorage.setItem('pxLast', JSON.stringify(r)); } catch (e) {}
+        decorate();
+      }
+    }).withFailureHandler(function () {
+      if (seq !== PX.seq) return;
+      PX.loading = null;
+    }).getProgressExtras(reqMonth);
+  }
 
   function coachCard(c) {
   if (!c || c.cur == null) return '';
@@ -1045,7 +1067,7 @@
   var bw = W / n, ch = H - pb - top, svg = '<svg class="px-svg" viewBox="0 0 ' + W + ' ' + H + '">';
   for (var j = 0; j < n; j++) { var v = s.days[j].steps; var x = j * bw + 1; if (v == null) { svg += '<rect x="' + x + '" y="' + (H - pb - 2) + '" width="' + (bw - 2) + '" height="2" fill="rgba(255,255,255,.15)"/>'; continue; } var bh = Math.max(2, v / mx * ch); svg += '<rect x="' + x + '" y="' + (H - pb - bh) + '" width="' + (bw - 2) + '" height="' + bh + '" rx="2" fill="' + (v >= s.goal ? '#22c55e' : '#f59e0b') + '"><title>Day ' + s.days[j].day + ': ' + fmt(v) + ' steps</title></rect>'; }
   var gy = H - pb - s.goal / mx * ch;
-  svg += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#93c5fd" stroke-dasharray="4 3" stroke-width="1"/><text x="' + (W - 2) + '" y="' + (gy - 3) + '" fill="#93c5fd" font-size="9" text-anchor="end">7,500 goal</text>';
+  svg += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#93c5fd" stroke-dasharray="4 3" stroke-width="1"/><text x="' + (W - 2) + '" y="' + (gy - 3) + '" fill="#93c5fd" font-size="9" text-anchor="end">' + fmt(s.goal) + ' goal</text>';
   [1, 8, 15, 22, 29].forEach(function (d) { if (d <= n) svg += '<text x="' + ((d - 0.5) * bw) + '" y="' + (H - 3) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="middle">' + d + '</text>'; });
   svg += '</svg>';
   return '<div class="px-card"><div class="px-h"><div class="px-t">Daily steps</div><div class="px-s">avg ' + fmt(s.avg) + ' | goal hit ' + s.hit + '/' + s.logged + ' days</div></div>' + svg + '</div>';
@@ -1073,7 +1095,7 @@
   var root = document.getElementById('appContent'); if (!root) return;
   var old = document.getElementById('pxWrap'); if (old) old.parentNode.removeChild(old);
   var cm = curMonth();
-  if (cm && PX.month !== cm) fetchX(cm);
+  if (cm && PX.month !== cm && PX.loading !== '' && PX.loading !== cm) fetchX(cm);
   if (!PX.data || !PX.data.coach || root.querySelector('.loading')) return;
   var c = PX.data.coach, html = coachCard(c);
   if (view() === 'alltime') html += weightCard(PX.data.weights, c.goal || 150);
@@ -1085,7 +1107,7 @@
   var rootEl = document.getElementById('appContent');
   if (rootEl && window.MutationObserver) new MutationObserver(function () { if (!document.getElementById('pxWrap')) decorate(); }).observe(rootEl, { childList: true });
   decorate();
-  if (!PX.loading) fetchX(curMonth());
+  if (PX.loading === null) fetchX(curMonth());
   })();
   </script>
   
