@@ -14,3 +14,19 @@ Rules that matter here:
 5. Log every change in the private repo's `CHANGELOG.md`.
 6. **The Google Sheet is the only data store.** Anything the app changes must reach the Sheet; the phone keeps only
    caches and an unsent queue that uploads on its own. Goals and targets come from the server, never hardcoded here.
+
+## Services in use (all free tiers)
+
+Elliot wants every build to use these where they help. Never commit their secret keys; public keys only.
+
+- **Sentry** (project `workout-app`, org `elliot-kindler`): error monitoring via the loader script in every page's
+  `<head>` (added by `tools/build.py` as `SENTRY_TAG`). Keep it on any new page. The loader key is public.
+- **Supabase** (org "Elliot Kindler", project `workout-beta`): planned sign-in and database for the multi-user beta.
+  Do not move this personal app off the Google Sheet; the Sheet stays the only data store here (rule 6).
+- **Google Search Console + Bing Webmaster Tools**: elliotkindler.com is verified in both. Ship a `sitemap.xml`
+  for the personal site and submit it in both.
+- **Cloudflare Web Analytics**: on for elliotkindler.com (automatic, no script needed).
+- **UptimeRobot**: monitors elliotkindler.com; add each new public app URL.
+- **Cloudflare Workers Cron Triggers + D1**: preferred for scheduled jobs and small databases in Elliot's other apps
+  (for example the finance app's month-end lock and once-a-day RentCast check).
+- If another free service would clearly improve a build, suggest it to Elliot rather than adding a paid one.
