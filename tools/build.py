@@ -60,7 +60,7 @@ def add_api_tag(s):
 
 
 def build_logger():
-    s = (SRC / "Index.html").read_text()
+    s = (SRC / "Index.html").read_text(encoding="utf-8")
     # Apps Script wraps the page in a second document; keep the inner one.
     inner_start = s.index("<!DOCTYPE html>", 10)
     s = s[inner_start:]
@@ -68,20 +68,20 @@ def build_logger():
     s = s[:end]
     s = add_api_tag(s)
     s = s.replace("</body>", FRAGMENT_LOADER + "</body>", 1)
-    (ROOT / "logger.html").write_text(s)
+    (ROOT / "logger.html").write_text(s, encoding="utf-8")
     return len(s)
 
 
 def build_progress():
-    s = (SRC / "Progress.html").read_text()
+    s = (SRC / "Progress.html").read_text(encoding="utf-8")
 
     def include(m):
-        return (SRC / (m.group(1) + ".html")).read_text()
+        return (SRC / (m.group(1) + ".html")).read_text(encoding="utf-8")
 
     s = re.sub(r"<\?!=\s*HtmlService\.createHtmlOutputFromFile\('([A-Za-z]+)'\)\.getContent\(\);\s*\?>", include, s)
     assert "<?" not in s, "unresolved template tag"
     s = add_api_tag(s)
-    (ROOT / "progress.html").write_text(s)
+    (ROOT / "progress.html").write_text(s, encoding="utf-8")
     return len(s)
 
 

@@ -26,21 +26,35 @@
     return { u: obj.u, k: obj.k };
   }
 
+  var REQUEST_TIMEOUT_MS = 25000;
+
   function call(fn, args) {
     var cfg = getConfig();
     if (!cfg || !cfg.u || !cfg.k) return Promise.reject(new Error('App is not set up yet.'));
-    return fetch(cfg.u, {
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, REQUEST_TIMEOUT_MS) : null;
+    function clearTimer() { if (timer !== null) { clearTimeout(timer); timer = null; } }
+    var opts = {
       method: 'POST',
       redirect: 'follow',
       // text/plain keeps this a "simple" request, so the browser skips the CORS preflight Apps Script can't answer.
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ fn: fn, args: args || [], key: cfg.k })
-    }).then(function (r) {
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(cfg.u, opts).then(function (r) {
       if (!r.ok) throw new Error('Server error ' + r.status);
       return r.json();
     }).then(function (j) {
+      clearTimer();
       if (!j || j.ok !== true) throw new Error((j && (j.error || j.status)) || 'Unexpected response');
       return j.result;
+    }, function (err) {
+      clearTimer();
+      if (err && err.name === 'AbortError') {
+        throw new Error('Request timed out — check your signal and try again.');
+      }
+      throw err;
     });
   }
 

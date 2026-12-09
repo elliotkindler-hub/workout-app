@@ -4,6 +4,7 @@
     data: null,
     loading: false
   };
+  var loadSeq = 0;
 
   var BODY_METRICS = [
     { key: 'weight',   label: 'Weight',             unit: 'lbs',  dec: 1, good: 'down', color: '#3aa0ff' },
@@ -112,10 +113,12 @@
   }
 
   function loadData(month) {
+    var seq = ++loadSeq;
     appState.loading = true; if (!month && !appState.data) { try { var cached = JSON.parse(localStorage.getItem('paLast') || 'null'); if (cached && cached.ok) { appState.data = cached; populateMonths(cached.months, cached.monthly.month); render(); } } catch (ce) {} }
     document.getElementById('syncBadge').textContent = 'Syncing...';
     google.script.run
       .withSuccessHandler(function (res) {
+        if (seq !== loadSeq) return;
         appState.loading = false;
         if (!res || !res.ok) {
           showErr(res && res.error ? res.error : 'Failed to load dashboard data.');
@@ -128,6 +131,7 @@
         render();
       })
       .withFailureHandler(function (err) {
+        if (seq !== loadSeq) return;
         appState.loading = false;
         document.getElementById('syncBadge').textContent = 'Error';
         showErr(err && err.message ? err.message : 'Unable to reach Apps Script server.');
