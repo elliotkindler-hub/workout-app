@@ -106,6 +106,15 @@
   </header>
   <div class="err" id="err" hidden></div>
   <main id="app"></main>
+  <section class="card" id="askCoach" style="margin:0 16px 24px">
+    <div class="label">Ask the coach</div>
+    <form id="askForm" style="margin-top:10px">
+      <input id="askQ" maxlength="300" autocomplete="off" placeholder="e.g. Should I add a set to goblet squats?" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:16px;font-family:inherit">
+      <button class="btn" id="askBtn" type="submit">Ask</button>
+    </form>
+    <div id="askA" style="margin-top:12px;white-space:pre-wrap;line-height:1.45" hidden></div>
+    <div class="note">Training and app questions only. AI answers can be wrong and aren't medical advice. Questions aren't saved.</div>
+  </section>
 
   <script>
     (function () {
@@ -335,6 +344,23 @@
           $('err').textContent = (data ? 'Showing your last update. ' : '') + 'Could not refresh: ' + (e && e.message ? e.message : 'no connection') + '.';
         }).then(function () { $('refresh').classList.remove('spin'); });
       }
+
+      // Ask the coach: one question at a time, answer shown below (nothing stored)
+      $('askForm').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var q = $('askQ').value.trim();
+        if (q.length < 2) return;
+        var a = $('askA'), b = $('askBtn');
+        a.hidden = false; a.style.color = 'var(--muted)'; a.textContent = 'Thinking…'; b.disabled = true;
+        window.waCall('askCoachAi', [q]).then(function (r) {
+          a.style.color = r && r.source === 'ai' ? 'var(--text)' : 'var(--muted)';
+          a.textContent = (r && r.answer) || 'No answer.';
+          if (r && r.remaining != null) a.textContent += '\n\n' + r.remaining + ' AI questions left today.';
+        }, function (e) {
+          a.style.color = 'var(--red)';
+          a.textContent = 'Could not reach the coach: ' + (e && e.message ? e.message : 'no connection') + '.';
+        }).then(function () { b.disabled = false; });
+      });
 
       try { data = JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) {}
       render();
