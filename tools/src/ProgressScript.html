@@ -376,20 +376,20 @@
         '<div class="card-lbl">MONTHLY AVG DAILY STEPS</div>' +
         (pts.length < 2
           ? '<div class="trend-msg">Trend builds as monthly data accumulates.</div>'
-          : '<div class="chart-wrap">' + buildBarSvg(pts, '#2bd47d', 0) + '</div>') +
+          : '<div class="chart-wrap">' + buildBarSvg(pts, '#2bd47d', 0, 'avg steps/day') + '</div>') +
       '</div>'
     );
   }
 
   function renderWorkoutsPerWeekCard(items) {
     var recent = items.slice(-12);
-    var pts = recent.map(function (it) { return { date: it.week.slice(5), val: it.workouts }; });
+    var pts = recent.map(function (it) { return { date: 'Week of ' + it.week.slice(5), val: it.workouts }; });
     return (
       '<div class="card blue">' +
         '<div class="card-lbl">WORKOUTS PER WEEK (RECENT WEEKS)</div>' +
         (pts.length < 2
           ? '<div class="trend-msg">Trend builds weekly as sessions are logged.</div>'
-          : '<div class="chart-wrap">' + buildBarSvg(pts, '#3aa0ff', 0) + '</div>') +
+          : '<div class="chart-wrap">' + buildBarSvg(pts, '#3aa0ff', 0, 'workouts') + '</div>') +
       '</div>'
     );
   }
@@ -468,7 +468,7 @@
     );
   }
 
-  function buildBarSvg(pts, color, dec) {
+  function buildBarSvg(pts, color, dec, unit) {
     var w = 320, h = 120, padL = 38, padR = 8, padT = 12, padB = 22;
     var max = Math.max.apply(null, pts.map(function (p) { return p.val; }).concat([1]));
     var plotW = w - padL - padR;
@@ -481,18 +481,18 @@
       var x = padL + i * step + (step - barW) / 2;
       var y = padT + (plotH - bh);
       return (
-        '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3" fill="' + color + '" />' +
+        '<rect data-cx="' + (x + barW / 2).toFixed(1) + '" data-tip="' + esc(p.date + ': ' + fmtNum(p.val, dec) + (unit ? ' ' + unit : '')) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1, bh).toFixed(1) + '" rx="3" fill="' + color + '" />' +
         '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (h - 6) + '" fill="#8a94a3" font-size="8" text-anchor="middle">' + esc(p.date.slice(-2)) + '</text>'
       );
     }).join('');
 
     return (
-      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '">' +
+      '<svg class="chart-svg tap-chart" viewBox="0 0 ' + w + ' ' + h + '">' +
         '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#232b36" />' +
         '<text x="2" y="' + (padT + 4) + '" fill="#8a94a3" font-size="9">' + fmtNum(max, dec) + '</text>' +
         '<text x="2" y="' + (h - padB) + '" fill="#8a94a3" font-size="9">0</text>' +
         bars +
-      '</svg>'
+      '</svg><div class="tap-tip hint">Tap a bar for details</div>'
     );
   }
 

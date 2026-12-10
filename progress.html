@@ -811,20 +811,20 @@
         '<div class="card-lbl">MONTHLY AVG DAILY STEPS</div>' +
         (pts.length < 2
           ? '<div class="trend-msg">Trend builds as monthly data accumulates.</div>'
-          : '<div class="chart-wrap">' + buildBarSvg(pts, '#2bd47d', 0) + '</div>') +
+          : '<div class="chart-wrap">' + buildBarSvg(pts, '#2bd47d', 0, 'avg steps/day') + '</div>') +
       '</div>'
     );
   }
 
   function renderWorkoutsPerWeekCard(items) {
     var recent = items.slice(-12);
-    var pts = recent.map(function (it) { return { date: it.week.slice(5), val: it.workouts }; });
+    var pts = recent.map(function (it) { return { date: 'Week of ' + it.week.slice(5), val: it.workouts }; });
     return (
       '<div class="card blue">' +
         '<div class="card-lbl">WORKOUTS PER WEEK (RECENT WEEKS)</div>' +
         (pts.length < 2
           ? '<div class="trend-msg">Trend builds weekly as sessions are logged.</div>'
-          : '<div class="chart-wrap">' + buildBarSvg(pts, '#3aa0ff', 0) + '</div>') +
+          : '<div class="chart-wrap">' + buildBarSvg(pts, '#3aa0ff', 0, 'workouts') + '</div>') +
       '</div>'
     );
   }
@@ -903,7 +903,7 @@
     );
   }
 
-  function buildBarSvg(pts, color, dec) {
+  function buildBarSvg(pts, color, dec, unit) {
     var w = 320, h = 120, padL = 38, padR = 8, padT = 12, padB = 22;
     var max = Math.max.apply(null, pts.map(function (p) { return p.val; }).concat([1]));
     var plotW = w - padL - padR;
@@ -916,18 +916,18 @@
       var x = padL + i * step + (step - barW) / 2;
       var y = padT + (plotH - bh);
       return (
-        '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3" fill="' + color + '" />' +
+        '<rect data-cx="' + (x + barW / 2).toFixed(1) + '" data-tip="' + esc(p.date + ': ' + fmtNum(p.val, dec) + (unit ? ' ' + unit : '')) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1, bh).toFixed(1) + '" rx="3" fill="' + color + '" />' +
         '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (h - 6) + '" fill="#8a94a3" font-size="8" text-anchor="middle">' + esc(p.date.slice(-2)) + '</text>'
       );
     }).join('');
 
     return (
-      '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '">' +
+      '<svg class="chart-svg tap-chart" viewBox="0 0 ' + w + ' ' + h + '">' +
         '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + (w - padR) + '" y2="' + (h - padB) + '" stroke="#232b36" />' +
         '<text x="2" y="' + (padT + 4) + '" fill="#8a94a3" font-size="9">' + fmtNum(max, dec) + '</text>' +
         '<text x="2" y="' + (h - padB) + '" fill="#8a94a3" font-size="9">0</text>' +
         bars +
-      '</svg>'
+      '</svg><div class="tap-tip hint">Tap a bar for details</div>'
     );
   }
 
@@ -1016,6 +1016,10 @@
   .px-d{flex:0 0 9px;height:9px;border-radius:50%;margin-top:6px}
   .px-good{background:#22c55e}.px-warn{background:#f59e0b}.px-info{background:#60a5fa}
   .px-svg{width:100%;height:auto;display:block;margin-top:4px}
+  .tap-chart{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .tap-chart .tap-on{stroke:#fff;stroke-width:2}
+  .tap-tip{min-height:18px;margin:6px 0 2px;font-size:13px;font-weight:700;text-align:center;opacity:.9}
+  .tap-tip.hint{font-weight:400;opacity:.5}
   @media (max-width:380px){.px-grid{grid-template-columns:repeat(2,1fr)}}
   </style>
   <script>
@@ -1064,13 +1068,21 @@
   if (!s || !s.days) return '';
   var W = 340, H = 150, pb = 16, top = 8, n = s.days.length, mx = s.goal * 1.25;
   for (var i = 0; i < n; i++) if (s.days[i].steps > mx) mx = s.days[i].steps;
-  var bw = W / n, ch = H - pb - top, svg = '<svg class="px-svg" viewBox="0 0 ' + W + ' ' + H + '">';
-  for (var j = 0; j < n; j++) { var v = s.days[j].steps; var x = j * bw + 1; if (v == null) { svg += '<rect x="' + x + '" y="' + (H - pb - 2) + '" width="' + (bw - 2) + '" height="2" fill="rgba(255,255,255,.15)"/>'; continue; } var bh = Math.max(2, v / mx * ch); svg += '<rect x="' + x + '" y="' + (H - pb - bh) + '" width="' + (bw - 2) + '" height="' + bh + '" rx="2" fill="' + (v >= s.goal ? '#22c55e' : '#f59e0b') + '"><title>Day ' + s.days[j].day + ': ' + fmt(v) + ' steps</title></rect>'; }
+  var bw = W / n, ch = H - pb - top, svg = '<svg class="px-svg tap-chart" viewBox="0 0 ' + W + ' ' + H + '">';
+  var now = new Date(), todayK = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+  for (var j = 0; j < n; j++) {
+    var v = s.days[j].steps, x = j * bw + 1, dk = s.month + '-' + ('0' + s.days[j].day).slice(-2);
+    var dl = new Date(dk + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    var tip = v == null ? dl + ': no steps recorded' : dl + ': ' + fmt(v) + ' steps' + (dk === todayK ? ' so far' : v >= s.goal ? ' · goal hit' : ' · ' + fmt(s.goal - v) + ' short');
+    var at = ' data-cx="' + (x + bw / 2 - 1).toFixed(1) + '" data-tip="' + E(tip) + '"';
+    if (v == null) { svg += '<rect' + at + ' x="' + x + '" y="' + (H - pb - 2) + '" width="' + (bw - 2) + '" height="2" fill="rgba(255,255,255,.15)"/>'; continue; }
+    var bh = Math.max(2, v / mx * ch); svg += '<rect' + at + ' x="' + x + '" y="' + (H - pb - bh) + '" width="' + (bw - 2) + '" height="' + bh + '" rx="2" fill="' + (v >= s.goal ? '#22c55e' : '#f59e0b') + '"/>';
+  }
   var gy = H - pb - s.goal / mx * ch;
   svg += '<line x1="0" x2="' + W + '" y1="' + gy + '" y2="' + gy + '" stroke="#93c5fd" stroke-dasharray="4 3" stroke-width="1"/><text x="' + (W - 2) + '" y="' + (gy - 3) + '" fill="#93c5fd" font-size="9" text-anchor="end">' + fmt(s.goal) + ' goal</text>';
   [1, 8, 15, 22, 29].forEach(function (d) { if (d <= n) svg += '<text x="' + ((d - 0.5) * bw) + '" y="' + (H - 3) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="middle">' + d + '</text>'; });
   svg += '</svg>';
-  return '<div class="px-card"><div class="px-h"><div class="px-t">Daily steps</div><div class="px-s">avg ' + fmt(s.avg) + ' | goal hit ' + s.hit + '/' + s.logged + ' days</div></div>' + svg + '</div>';
+  return '<div class="px-card"><div class="px-h"><div class="px-t">Daily steps</div><div class="px-s">avg ' + fmt(s.avg) + ' | goal hit ' + s.hit + '/' + s.logged + ' days</div></div>' + svg + '<div class="tap-tip hint">Tap a bar to see that day</div></div>';
   }
 
   function weightCard(pts, goal) {
@@ -1080,15 +1092,15 @@
   var lo = goal - 3, hi = goal; pts.forEach(function (p) { if (p.weight > hi) hi = p.weight; if (p.weight < lo) lo = p.weight; }); hi = Math.ceil(hi + 2); lo = Math.floor(lo);
   function X(d) { return pl + (new Date(d + 'T12:00:00').getTime() - t0) / (t1 - t0) * (W - pl - pr); }
   function Y(w) { return pt + (hi - w) / (hi - lo) * (H - pt - pb); }
-  var svg = '<svg class="px-svg" viewBox="0 0 ' + W + ' ' + H + '">';
+  var svg = '<svg class="px-svg tap-chart" viewBox="0 0 ' + W + ' ' + H + '">';
   [hi, Math.round((hi + lo) / 2), lo].forEach(function (v) { svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(255,255,255,.07)"/><text x="' + (pl - 4) + '" y="' + (Y(v) + 3) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="end">' + v + '</text>'; });
   svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(goal) + '" y2="' + Y(goal) + '" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (W - pr) + '" y="' + (Y(goal) - 4) + '" fill="#4ade80" font-size="10" text-anchor="end">Goal ' + goal + ' lb</text>';
   var line = pts.map(function (p) { return X(p.date).toFixed(1) + ',' + Y(p.weight).toFixed(1); }).join(' ');
   svg += '<polyline points="' + line + '" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round"/>';
-  pts.forEach(function (p) { svg += '<circle cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.weight).toFixed(1) + '" r="' + (pts.length > 40 ? 1.5 : 3) + '" fill="#60a5fa"><title>' + p.date + ': ' + p.weight + ' lb</title></circle>'; });
+  pts.forEach(function (p) { svg += '<circle cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.weight).toFixed(1) + '" r="' + (pts.length > 40 ? 1.5 : 3) + '" fill="#60a5fa" data-cx="' + X(p.date).toFixed(1) + '" data-tip="' + E(p.date + ': ' + p.weight + ' lb') + '"/>'; });
   svg += '<text x="' + pl + '" y="' + (H - 4) + '" fill="rgba(255,255,255,.55)" font-size="9">' + pts[0].date + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="end">' + pts[pts.length - 1].date + '</text></svg>';
   var d = pts[pts.length - 1].weight - pts[0].weight;
-  return '<div class="px-card"><div class="px-h"><div class="px-t">Bodyweight history</div><div class="px-s">' + pts.length + ' weigh-ins | ' + (d > 0 ? '+' : '') + d.toFixed(1) + ' lb total</div></div>' + svg + '</div>';
+  return '<div class="px-card"><div class="px-h"><div class="px-t">Bodyweight history</div><div class="px-s">' + pts.length + ' weigh-ins | ' + (d > 0 ? '+' : '') + d.toFixed(1) + ' lb total</div></div>' + svg + '<div class="tap-tip hint">Tap the line to see a weigh-in</div></div>';
   }
 
   function decorate() {
@@ -1102,6 +1114,25 @@
   else if (PX.data.steps && (!cm || PX.data.steps.month === cm)) html += stepsCard(PX.data.steps);
   var wrap = document.createElement('div'); wrap.id = 'pxWrap'; wrap.innerHTML = html;
   root.insertBefore(wrap, root.firstChild);
+  }
+
+  // Tap any chart marked .tap-chart: picks the closest mark ([data-cx]) to the tap and shows its data-tip below the chart.
+  if (!window.__tapChart) {
+    window.__tapChart = true;
+    document.addEventListener('click', function (e) {
+      var svg = e.target.closest ? e.target.closest('svg.tap-chart') : null;
+      if (!svg) return;
+      var marks = svg.querySelectorAll('[data-cx]'), r = svg.getBoundingClientRect();
+      if (!marks.length || !r.width) return;
+      var vb = svg.viewBox && svg.viewBox.baseVal, tx = (e.clientX - r.left) / r.width * (vb && vb.width ? vb.width : r.width);
+      var best = null, bd = Infinity;
+      for (var i = 0; i < marks.length; i++) { var dd = Math.abs(parseFloat(marks[i].getAttribute('data-cx')) - tx); if (dd < bd) { bd = dd; best = marks[i]; } }
+      var tipEl = svg.nextElementSibling && svg.nextElementSibling.classList.contains('tap-tip') ? svg.nextElementSibling : null;
+      var was = svg.querySelector('.tap-on'); if (was) was.classList.remove('tap-on');
+      if (was === best) { if (tipEl) { tipEl.textContent = tipEl.getAttribute('data-hint') || ''; tipEl.classList.add('hint'); } return; }
+      best.classList.add('tap-on');
+      if (tipEl) { if (!tipEl.getAttribute('data-hint')) tipEl.setAttribute('data-hint', tipEl.textContent); tipEl.textContent = best.getAttribute('data-tip'); tipEl.classList.remove('hint'); }
+    });
   }
 
   var rootEl = document.getElementById('appContent');
