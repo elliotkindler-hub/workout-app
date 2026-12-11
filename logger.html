@@ -750,6 +750,7 @@
       if (saved && saved.sessionNumber === s.sessionNumber && saved.exercises && saved.exercises.length) {
         state = saved;
         state.today = res.today;
+        if (state.startIso && !(state.sets && state.sets.length) && Date.now() - new Date(state.startIso).getTime() > 3 * 3600 * 1000) state.startIso = null;
         state.plannedDate = s.plannedDate;
         state.blockWeek = s.blockWeek;
         state.isDeload = !!s.isDeload;
@@ -1348,13 +1349,15 @@
           ? ('Save changes to Session #' + state.sessionNumber + '? Its rows in Exercise Log and Workout Sessions will be replaced with these ' + state.sets.length + ' sets.')
           : ('Finish Session #' + state.sessionNumber + ' and upload ' + state.sets.length + ' sets to ElliotWorkoutTracker?'))) return;
 
+      // One rule for the date: a new workout belongs to the day its first set was logged. Never the day the draft
+      // was opened (state.today) and never a START tapped on an earlier day and then abandoned.
+      var began = workoutBegan(state);
+
       var payload = {
         sessionNumber: state.sessionNumber,
         routine: state.routine,
-        // A new workout is dated by the day it started. (state.today is the day the draft was first opened, which can
-        // be days earlier.) Editing a logged session keeps its logged date.
-        date: isEdit ? (state.today || formatLocalYmd(new Date())) : formatLocalYmd(state.startIso ? new Date(state.startIso) : new Date()),
-        startIso: state.startIso || new Date().toISOString(),
+        date: isEdit ? (state.today || formatLocalYmd(new Date())) : formatLocalYmd(new Date(began)),
+        startIso: isEdit ? (state.startIso || new Date().toISOString()) : began,
         endIso: (isEdit && state.endIso) ? state.endIso : new Date().toISOString(),
         edit: isEdit,
         warmup: !!state.warmup,
@@ -1812,6 +1815,17 @@
       var m = Math.floor(totalSec / 60);
       var s = totalSec % 60;
       return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    /* When this workout really began: the session clock's start, unless that start is stale (tapped more than
+       6 hours before the first logged set), in which case the first set's time. */
+    function workoutBegan(st) {
+      var first = null;
+      (st.sets || []).forEach(function (x) { var t = x.loggedAtIso ? new Date(x.loggedAtIso).getTime() : NaN; if (!isNaN(t) && (first === null || t < first)) first = t; });
+      var start = st.startIso ? new Date(st.startIso).getTime() : NaN;
+      if (first === null) return isNaN(start) ? new Date().toISOString() : new Date(start).toISOString();
+      if (isNaN(start) || start > first || first - start > 6 * 3600 * 1000) return new Date(first).toISOString();
+      return new Date(start).toISOString();
     }
 
     function formatLocalYmd(d) {

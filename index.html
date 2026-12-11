@@ -129,6 +129,27 @@
         }
       });
 
+      // New day while the app stayed open (phones keep it alive for days): nothing may keep showing yesterday.
+      // Today refreshes itself; Progress reloads; the logger reloads unless a workout is under way.
+      function dayKey() { var n = new Date(); return n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate(); }
+      var shownDay = dayKey();
+      function onNewDay() {
+        var k = dayKey();
+        if (k === shownDay) return;
+        shownDay = k;
+        dirty.progress = true;
+        if (current === 'progress' && frames.progress.getAttribute('src')) { dirty.progress = false; frames.progress.contentWindow.location.reload(); }
+        try {
+          var lw = frames.log.getAttribute('src') ? frames.log.contentWindow : null;
+          var st = lw && lw.state;
+          var busy = st && !st.loggedView && (st.startIso || (st.sets && st.sets.length));
+          if (lw && !busy) lw.location.reload();
+        } catch (e) {}
+      }
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') onNewDay(); });
+      window.addEventListener('pageshow', onNewDay);
+      setInterval(onNewDay, 60000);
+
       function startApp() {
         $('setup').classList.remove('on');
         $('tabs').hidden = false;
