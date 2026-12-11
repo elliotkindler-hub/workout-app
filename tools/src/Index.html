@@ -1612,7 +1612,17 @@
     /* ---- Rest-over sound ----
        1) A pre-rendered WAV chime in an <audio> element, primed (muted play/pause) on taps so iPhone Safari
           allows it to play later without a tap. Media audio plays even with the silent switch on.
-       2) Fallback: Web Audio beeps if the <audio> play is refused. */
+       2) Fallback: Web Audio beeps if the <audio> play is refused.
+       The page asks iOS for a mixing ("transient") audio session, so the chime plays over the person's music instead of
+       stopping it, and nothing keeps the audio open between chimes (that held the session and blocked music). Trade-off
+       (iOS): like other mixing sounds, the chime follows the ring/silent switch; the screen flash always shows. */
+    function useMixingAudio() {
+      try { if (navigator.audioSession && navigator.audioSession.type !== 'transient') navigator.audioSession.type = 'transient'; } catch (e) {}
+    }
+    function quietAudioCtx() {
+      // Let go of Web Audio once a sound has finished so it never holds the phone's audio
+      if (audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend().catch(function() {}); } catch (e) {} }
+    }
     function getChimeEl() {
       if (chimeEl) return chimeEl;
       try {
@@ -1652,7 +1662,8 @@
 
     function primeChime() {
       var a = getChimeEl();
-      if (!a || !a.paused) return;
+      if (!a || !a.paused || chimePrimed) return;
+      useMixingAudio();
       try {
         a.muted = true;
         var p = a.play();
@@ -1663,28 +1674,29 @@
     }
 
     function primeOnAnyTap() {
-      if (!chimePrimed || !audioCtx || audioCtx.state !== 'running') unlockAudio();
+      if (!chimePrimed) unlockAudio();
     }
 
     function unlockAudio() {
+      useMixingAudio();
       primeChime();
+      if (audioCtx) return; // unlocked once is enough; don't reopen audio on every tap
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        if (!audioCtx) audioCtx = new AC();
-        if (audioCtx.state !== 'running') {
-          audioCtx.resume().catch(function() {});
-        }
-        // Play a 1-sample silent buffer on tap so iOS Safari unlocks Web Audio for the fallback.
+        audioCtx = new AC();
+        // Play a 1-sample silent buffer on tap so iOS Safari unlocks Web Audio for the fallback, then let go.
         var buf = audioCtx.createBuffer(1, 1, 22050);
         var src = audioCtx.createBufferSource();
         src.buffer = buf;
         src.connect(audioCtx.destination);
         src.start(0);
+        setTimeout(quietAudioCtx, 300);
       } catch (e) {}
     }
 
     function playRestChime() {
+      useMixingAudio();
       var a = getChimeEl();
       if (a) {
         try {
@@ -1724,6 +1736,7 @@
           } else {
             playChime();
           }
+          setTimeout(quietAudioCtx, 1200);
         }
       } catch (e) {}
 
@@ -1771,9 +1784,6 @@
     }
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible' && audioCtx && audioCtx.state !== 'running') {
-        try { audioCtx.resume().catch(function() {}); } catch (e) {}
-      }
       if (document.visibilityState === 'visible' && state && state.startIso) {
         requestWakeLock();
         tickClocks();
