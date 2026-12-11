@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>LiftLogger admin</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --card: #12161d; --card2: #1a2029; --line: #232b36; --text: #f4f6f8; --muted: #8b949e; --faint: #5b6574;
+      --green: #2bd47d; --blue: #3aa0ff; --amber: #ff9f43; --red: #f87171; --r: 18px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px 16px 40px; }
+    h1 { font-size: 26px; margin: 4px 0 4px; letter-spacing: -0.3px; }
+    .sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; line-height: 1.4; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+    .label { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: var(--card2); border-radius: 14px; padding: 12px 8px; text-align: center; }
+    .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: 11px; }
+    .seg { display: flex; background: var(--card2); border-radius: 12px; padding: 3px; margin-bottom: 14px; }
+    .seg button { flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; padding: 10px 6px; border-radius: 9px; }
+    .seg button.on { background: var(--card); color: var(--text); }
+    .btn { display: block; width: 100%; padding: 14px; border-radius: 12px; border: 0; font: inherit; font-size: 16px; font-weight: 700; background: var(--green); color: #04120a; margin-top: 10px; text-align: center; text-decoration: none; }
+    .btn.ghost { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+    .btn.blue { background: var(--blue); color: #04122e; }
+    .btn.sm { display: inline-block; width: auto; padding: 8px 12px; font-size: 14px; margin: 0; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    input, textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: inherit; font-size: 16px; }
+    textarea { min-height: 90px; font: 14px ui-monospace, Menlo, monospace; }
+    .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .item:first-of-type { border-top: 0; }
+    .code { font: 700 15px ui-monospace, Menlo, monospace; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .msg { min-height: 20px; font-size: 14px; margin-top: 10px; }
+    .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
+    .fb { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+    .fb:first-of-type { border-top: 0; }
+    .tag { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--amber); margin-right: 6px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>LiftLogger admin</h1>
+  <div class="sub">Totals, invites and feedback for your beta. Counts only: no one's workouts, check-ins or email.</div>
+
+  <div class="seg" id="envs" hidden></div>
+
+  <section id="connect" hidden>
+    <div class="card">
+      <div class="label">Link <span id="connectEnv">LiftLogger</span></div>
+      <div class="sub" style="margin:0 0 10px">In LiftLogger, go to <b>You › Beta admin › Link my personal app</b>. It copies a link code; paste it here. Do it once for the beta and, if you like, once for the test version.</div>
+      <textarea id="code" placeholder="Paste the link code" aria-label="Link code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button class="btn" id="connectBtn">Connect</button>
+      <div class="msg" id="connectMsg"></div>
+    </div>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="card">
+      <div class="label" id="envLabel">Testers</div>
+      <div class="grid">
+        <div class="stat"><b id="sUsers">–</b><span>testers</span></div>
+        <div class="stat"><b id="sActive7">–</b><span>active 7 days</span></div>
+        <div class="stat"><b id="sReturn">–</b><span>back after week 1</span></div>
+        <div class="stat"><b id="sSessions">–</b><span>workouts logged</span></div>
+        <div class="stat"><b id="sActive30">–</b><span>active 30 days</span></div>
+        <div class="stat"><b id="sCheckins">–</b><span>check-ins</span></div>
+      </div>
+      <div class="muted" id="sWeek" style="margin-top:10px"></div>
+      <a class="btn ghost" id="openApp" target="_blank" rel="noopener">Open this version</a>
+    </div>
+
+    <div class="card">
+      <div class="label">Invite a tester</div>
+      <div class="row">
+        <input id="note" maxlength="120" placeholder="Note, e.g. gym or work (no full names)" aria-label="Who the invite is for" />
+        <select id="uses" aria-label="How many people can use it" style="width:110px">
+          <option value="1">1 person</option><option value="5">5 people</option><option value="25">25 people</option>
+        </select>
+      </div>
+      <button class="btn" id="inviteBtn">New invite link</button>
+      <div id="newInvite" hidden>
+        <div class="muted" style="margin-top:10px">Send this link. It opens the sign-up with the code filled in.</div>
+        <div class="code" id="newLink" style="word-break:break-all;margin-top:6px"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn blue" id="shareBtn" style="margin:0">Share</button>
+          <button class="btn ghost" id="copyBtn" style="margin:0">Copy</button>
+        </div>
+      </div>
+      <div class="msg" id="inviteMsg"></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Invites</div>
+      <div id="invites"></div>
+    </div>
+
+    <div class="card" id="fbCard" hidden>
+      <div class="label">Feedback</div>
+      <div id="feedback"></div>
+    </div>
+
+    <button class="btn ghost" id="refresh">Refresh</button>
+    <button class="btn ghost" id="addEnv">Link the other version</button>
+    <button class="btn ghost" id="unlink" style="color:var(--red)">Unlink this version from this phone</button>
+    <div class="msg" id="dashMsg"></div>
+  </section>
+
+  <script>
+    (function () {
+      var KEY = 'll_admin_v1';
+      var $ = function (id) { return document.getElementById(id); };
+      var NAMES = { production: 'Beta', staging: 'Test version', local: 'Local' };
+      var links = {}, current = null, data = null, connecting = false;
+      try { links = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { links = {}; }
+      function save() { try { localStorage.setItem(KEY, JSON.stringify(links)); } catch (e) {} }
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+      function msg(id, kind, text) { var m = $(id); m.className = 'msg' + (kind ? ' ' + kind : ''); m.textContent = text || ''; }
+
+      function call(path, opts) {
+        var L = links[current];
+        opts = opts || {};
+        return fetch(L.u + '/api/remote-admin' + path, {
+          method: opts.method || 'GET',
+          headers: Object.assign({ Authorization: 'Bearer ' + L.t }, opts.body ? { 'Content-Type': 'application/json' } : {}),
+          body: opts.body ? JSON.stringify(opts.body) : undefined
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (r.status === 401) throw new Error('This link was turned off in LiftLogger. Make a new link code there and paste it here.');
+            if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+            return j;
+          });
+        });
+      }
+
+      function renderEnvs() {
+        var keys = Object.keys(links);
+        $('envs').hidden = keys.length < 2;
+        $('envs').innerHTML = keys.map(function (k) { return '<button data-env="' + esc(k) + '" class="' + (k === current ? 'on' : '') + '">' + esc(NAMES[k] || k) + '</button>'; }).join('');
+        Array.prototype.forEach.call($('envs').querySelectorAll('button'), function (b) { b.onclick = function () { current = b.getAttribute('data-env'); connecting = false; show(); }; });
+        $('addEnv').hidden = keys.length >= 2;
+      }
+
+      function show() {
+        renderEnvs();
+        var linked = !!(current && links[current]);
+        $('connect').hidden = linked && !connecting;
+        $('dash').hidden = !linked || connecting;
+        if (!linked || connecting) { $('connectEnv').textContent = connecting ? 'another version' : 'LiftLogger'; return; }
+        $('envLabel').textContent = (NAMES[current] || current) + ' testers';
+        $('openApp').href = links[current].u + '/';
+        $('openApp').textContent = 'Open the ' + (NAMES[current] || current).toLowerCase();
+        load();
+      }
+
+      function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : '–'; }
+      function load() {
+        msg('dashMsg', '', 'Loading…');
+        call('/overview').then(function (d) {
+          data = d;
+          $('sUsers').textContent = d.totals.users + '/' + d.maxBetaUsers;
+          $('sSessions').textContent = d.totals.sessions;
+          $('sCheckins').textContent = d.totals.checkins;
+          var h = d.health || {};
+          $('sActive7').textContent = h.active7 != null ? h.active7 : '–';
+          $('sActive30').textContent = h.active30 != null ? h.active30 : '–';
+          $('sReturn').textContent = h.week2Cohort ? pct(h.week2Returned, h.week2Cohort) : '–';
+          var wk = h.last7Days || {};
+          var parts = Object.keys(wk).map(function (k) { return k.replace(/_/g, ' ') + ' ' + wk[k]; });
+          $('sWeek').textContent = 'Last 7 days: ' + (parts.join(' · ') || 'no activity');
+          var base = links[current].u + '/?invite=';
+          $('invites').innerHTML = (d.invites || []).map(function (inv) {
+            var full = inv.used_count >= inv.max_uses;
+            return '<div class="item"><div><div class="code">' + esc(inv.code) + '</div><div class="muted">' + inv.used_count + '/' + inv.max_uses + ' used' + (inv.note ? ' · ' + esc(inv.note) : '') + '</div></div>' +
+              (full ? '<span class="muted">Used up</span>' : '<button class="btn ghost sm" data-link="' + esc(base + inv.code) + '">Copy link</button>') + '</div>';
+          }).join('') || '<div class="muted">No invites yet.</div>';
+          Array.prototype.forEach.call($('invites').querySelectorAll('button[data-link]'), function (b) {
+            b.onclick = function () { copy(b.getAttribute('data-link')).then(function () { b.textContent = 'Copied'; }); };
+          });
+          var fb = d.feedback || [];
+          $('fbCard').hidden = !fb.length;
+          $('feedback').innerHTML = fb.slice(0, 30).map(function (f) {
+            return '<div class="fb"><span class="tag">' + esc(f.category) + '</span>' + esc(f.message) + '<div class="muted">' + esc(new Date(f.created_at).toLocaleDateString()) + (f.app_version ? ' · ' + esc(f.app_version) : '') + '</div></div>';
+          }).join('');
+          msg('dashMsg', '', '');
+        }).catch(function (e) { msg('dashMsg', 'err', e.message || 'Could not load.'); });
+      }
+
+      function copy(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+        var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        t.remove(); return Promise.resolve();
+      }
+
+      $('connectBtn').onclick = function () {
+        var raw = $('code').value.trim().replace(/\s+/g, '');
+        var parsed = null;
+        try { parsed = JSON.parse(atob(raw)); } catch (e) {}
+        if (!parsed || !parsed.u || !/^(https:\/\/|http:\/\/localhost)/.test(parsed.u) || !/^ra_/.test(parsed.t || '')) {
+          msg('connectMsg', 'err', "That isn't a LiftLogger link code. Copy it again from You › Beta admin.");
+          return;
+        }
+        var env = parsed.e || 'production';
+        var prev = links[env];
+        links[env] = { u: parsed.u.replace(/\/$/, ''), t: parsed.t };
+        current = env;
+        msg('connectMsg', '', 'Checking…');
+        call('/overview').then(function () {
+          save(); connecting = false; $('code').value = ''; msg('connectMsg', '', ''); show();
+        }).catch(function (e) {
+          if (prev) links[env] = prev; else delete links[env];
+          current = Object.keys(links)[0] || null;
+          msg('connectMsg', 'err', e.message || 'Could not connect.');
+        });
+      };
+
+      $('inviteBtn').onclick = function () {
+        msg('inviteMsg', '', 'Making an invite…');
+        call('/invites', { method: 'POST', body: { maxUses: Number($('uses').value), note: $('note').value.trim() || undefined } }).then(function (r) {
+          $('newLink').textContent = r.link;
+          $('newInvite').hidden = false;
+          $('note').value = '';
+          $('shareBtn').hidden = !navigator.share;
+          msg('inviteMsg', 'ok', 'Invite ' + r.code + ' is ready.');
+          load();
+        }).catch(function (e) { msg('inviteMsg', 'err', e.message || 'Could not make an invite.'); });
+      };
+      $('shareBtn').onclick = function () {
+        var link = $('newLink').textContent;
+        navigator.share({ title: 'Try LiftLogger', text: "Here's your invite to try my workout app:", url: link }).catch(function () {});
+      };
+      $('copyBtn').onclick = function () { copy($('newLink').textContent).then(function () { msg('inviteMsg', 'ok', 'Link copied.'); }); };
+      $('refresh').onclick = load;
+      $('addEnv').onclick = function () { connecting = true; show(); };
+      $('unlink').onclick = function () {
+        if (!confirm('Remove the ' + (NAMES[current] || current) + ' link from this phone? (To turn the link off completely, use Unlink in LiftLogger.)')) return;
+        delete links[current]; save(); current = Object.keys(links)[0] || null; show();
+      };
+
+      current = links.production ? 'production' : (Object.keys(links)[0] || null);
+      show();
+    })();
+  </script>
+</body>
+</html>
