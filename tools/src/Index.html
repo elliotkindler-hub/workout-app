@@ -753,6 +753,7 @@
       // Resume in-progress phone draft if it matches the same Session #
       if (saved && saved.sessionNumber === s.sessionNumber && saved.exercises && saved.exercises.length) {
         state = saved;
+        state.today = res.today;
         state.plannedDate = s.plannedDate;
         state.blockWeek = s.blockWeek;
         state.isDeload = !!s.isDeload;
@@ -1354,7 +1355,9 @@
       var payload = {
         sessionNumber: state.sessionNumber,
         routine: state.routine,
-        date: state.today || formatLocalYmd(new Date()),
+        // A new workout is dated by the day it started. (state.today is the day the draft was first opened, which can
+        // be days earlier.) Editing a logged session keeps its logged date.
+        date: isEdit ? (state.today || formatLocalYmd(new Date())) : formatLocalYmd(state.startIso ? new Date(state.startIso) : new Date()),
         startIso: state.startIso || new Date().toISOString(),
         endIso: (isEdit && state.endIso) ? state.endIso : new Date().toISOString(),
         edit: isEdit,
