@@ -1,7 +1,7 @@
 /* Offline support: keeps the app's own files on the phone.
    Pages load from the network when online (so updates show up right away) and
    from this cache when offline. Calls to the Google Sheet are never cached. */
-var CACHE = 'workouts-v15';
+var CACHE = 'workouts-v16';
 var FILES = [
   './',
   'index.html',
@@ -9,6 +9,7 @@ var FILES = [
   'logger.html',
   'progress.html',
   'api.js',
+  'push.js',
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',
@@ -42,4 +43,18 @@ self.addEventListener('fetch', function (e) {
       return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || caches.match('index.html'); });
     })
   );
+});
+
+/* Rest-over alert: sent by the rest-push server at the moment a rest timer ends (see push.js). The push carries
+   no data, so the text is fixed. */
+self.addEventListener('push', function (e) {
+  e.waitUntil(self.registration.showNotification('Rest over', { body: 'Start your next set.', tag: 'rest-over', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png' }));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) if ('focus' in list[i]) return list[i].focus();
+    return self.clients.openWindow('./');
+  }));
 });

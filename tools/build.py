@@ -16,6 +16,9 @@ SRC = ROOT / "tools" / "src"
 API_TAG = '<script src="api.js"></script>'
 SENTRY_TAG = '<script src="https://js.sentry-cdn.com/89ad4d79b25357a565ca0110797208a1.min.js" crossorigin="anonymous"></script>'
 
+# Rest-over notifications while the app is in the background (push.js; only in this phone app, not the Apps Script page)
+PUSH_TAG = '<script src="push.js"></script>'
+
 FRAGMENT_LOADER = """
 <script>
 /* Warm-up, cool-down and rest-day cards come from the Workout Tracker sheet.
@@ -67,7 +70,7 @@ def build_logger():
     end = s.index("</html>") + len("</html>")
     s = s[:end]
     s = add_api_tag(s)
-    s = s.replace("</body>", FRAGMENT_LOADER + "</body>", 1)
+    s = s.replace("</body>", FRAGMENT_LOADER + PUSH_TAG + "\n</body>", 1)
     (ROOT / "logger.html").write_text(s, encoding="utf-8")
     return len(s)
 
