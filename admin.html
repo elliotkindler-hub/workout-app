@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>LiftLogger admin</title>
+  <title>TrueLift admin</title>
   <style>
     :root {
       --bg: #0b0e14; --card: #12161d; --card2: #1a2029; --line: #232b36; --text: #f4f6f8; --muted: #8b949e; --faint: #5b6574;
@@ -42,15 +42,15 @@
   </style>
 </head>
 <body>
-  <h1>LiftLogger admin</h1>
+  <h1>TrueLift admin</h1>
   <div class="sub">Totals, invites and feedback for your beta. Counts only: no one's workouts, check-ins or email.</div>
 
   <div class="seg" id="envs" hidden></div>
 
   <section id="connect" hidden>
     <div class="card">
-      <div class="label">Link <span id="connectEnv">LiftLogger</span></div>
-      <div class="sub" style="margin:0 0 10px">In LiftLogger, go to <b>You › Beta admin › Link my personal app</b>. It copies a link code; paste it here. Do it once for the beta and, if you like, once for the test version.</div>
+      <div class="label">Link <span id="connectEnv">TrueLift</span></div>
+      <div class="sub" style="margin:0 0 10px">In TrueLift, go to <b>You › Beta admin › Link my personal app</b>. It copies a link code; paste it here. Do it once for the beta and, if you like, once for the test version.</div>
       <textarea id="code" placeholder="Paste the link code" aria-label="Link code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <button class="btn" id="connectBtn">Connect</button>
       <div class="msg" id="connectMsg"></div>
@@ -134,7 +134,7 @@
           body: opts.body ? JSON.stringify(opts.body) : undefined
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
-            if (r.status === 401) throw new Error('This link was turned off in LiftLogger. Make a new link code there and paste it here.');
+            if (r.status === 401) throw new Error('This link was turned off in TrueLift. Make a new link code there and paste it here.');
             if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
             return j;
           });
@@ -154,7 +154,7 @@
         var linked = !!(current && links[current]);
         $('connect').hidden = linked && !connecting;
         $('dash').hidden = !linked || connecting;
-        if (!linked || connecting) { $('connectEnv').textContent = connecting ? 'another version' : 'LiftLogger'; return; }
+        if (!linked || connecting) { $('connectEnv').textContent = connecting ? 'another version' : 'TrueLift'; return; }
         $('envLabel').textContent = (NAMES[current] || current) + ' testers';
         $('openApp').href = links[current].u + '/';
         $('openApp').textContent = 'Open the ' + (NAMES[current] || current).toLowerCase();
@@ -209,7 +209,7 @@
         var parsed = null;
         try { parsed = JSON.parse(atob(raw)); } catch (e) {}
         if (!parsed || !parsed.u || !/^(https:\/\/|http:\/\/localhost)/.test(parsed.u) || !/^ra_/.test(parsed.t || '')) {
-          msg('connectMsg', 'err', "That isn't a LiftLogger link code. Copy it again from You › Beta admin.");
+          msg('connectMsg', 'err', "That isn't a TrueLift link code. Copy it again from You › Beta admin.");
           return;
         }
         var env = parsed.e || 'production';
@@ -239,13 +239,13 @@
       };
       $('shareBtn').onclick = function () {
         var link = $('newLink').textContent;
-        navigator.share({ title: 'Try LiftLogger', text: "Here's your invite to try my workout app:", url: link }).catch(function () {});
+        navigator.share({ title: 'Try TrueLift', text: "Here's your invite to try my workout app:", url: link }).catch(function () {});
       };
       $('copyBtn').onclick = function () { copy($('newLink').textContent).then(function () { msg('inviteMsg', 'ok', 'Link copied.'); }); };
       $('refresh').onclick = load;
       $('addEnv').onclick = function () { connecting = true; show(); };
       $('unlink').onclick = function () {
-        if (!confirm('Remove the ' + (NAMES[current] || current) + ' link from this phone? (To turn the link off completely, use Unlink in LiftLogger.)')) return;
+        if (!confirm('Remove the ' + (NAMES[current] || current) + ' link from this phone? (To turn the link off completely, use Unlink in TrueLift.)')) return;
         delete links[current]; save(); current = Object.keys(links)[0] || null; show();
       };
 

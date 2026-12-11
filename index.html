@@ -88,13 +88,13 @@
 
   <section id="adminView" hidden>
     <div class="admin-bar"><button id="closeAdmin" aria-label="Back to the app">‹ Back</button></div>
-    <iframe id="f-admin" title="LiftLogger admin"></iframe>
+    <iframe id="f-admin" title="TrueLift admin"></iframe>
   </section>
 
   <section class="sheet" id="settings">
     <h1>Settings</h1>
     <p id="status">Connected to your Google Sheet.</p>
-    <button class="btn ghost" id="openAdmin">LiftLogger admin</button>
+    <button class="btn ghost" id="openAdmin">TrueLift admin</button>
     <button class="btn ghost" id="reload">Reload app</button>
     <button class="btn ghost" id="changeCode">Change setup code</button>
     <button class="btn" id="closeSettings">Done</button>
@@ -205,7 +205,7 @@
       $('t-progress').addEventListener('click', function () { tap('progress'); });
       $('t-gear').addEventListener('click', function () { $('settings').classList.add('on'); });
       $('closeSettings').addEventListener('click', function () { $('settings').classList.remove('on'); });
-      // LiftLogger admin (beta totals, invites, feedback): full screen over the app; loads fresh each time
+      // TrueLift admin (beta totals, invites, feedback): full screen over the app; loads fresh each time
       $('openAdmin').addEventListener('click', function () {
         $('settings').classList.remove('on');
         $('f-admin').setAttribute('src', 'admin.html?t=' + Date.now());
