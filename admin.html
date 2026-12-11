@@ -97,6 +97,12 @@
       <div id="invites"></div>
     </div>
 
+    <div class="card" id="eqCard" hidden>
+      <div class="label">Equipment testers typed in</div>
+      <div class="muted" style="margin-bottom:8px">Entered by 3 or more people. Real ones get added to the list for everyone.</div>
+      <div id="equipment"></div>
+    </div>
+
     <div class="card" id="fbCard" hidden>
       <div class="label">Feedback</div>
       <div id="feedback"></div>
@@ -179,6 +185,9 @@
           Array.prototype.forEach.call($('invites').querySelectorAll('button[data-link]'), function (b) {
             b.onclick = function () { copy(b.getAttribute('data-link')).then(function () { b.textContent = 'Copied'; }); };
           });
+          var eq = d.equipmentRequests || [];
+          $('eqCard').hidden = !eq.length;
+          $('equipment').innerHTML = eq.map(function (r) { return '<div class="item"><div>' + esc(r.term) + '</div><span class="muted">' + r.people + ' people</span></div>'; }).join('');
           var fb = d.feedback || [];
           $('fbCard').hidden = !fb.length;
           $('feedback').innerHTML = fb.slice(0, 30).map(function (f) {
