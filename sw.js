@@ -1,7 +1,7 @@
 /* Offline support: keeps the app's own files on the phone.
    Pages load from the network when online (so updates show up right away) and
    from this cache when offline. Calls to the Google Sheet are never cached. */
-var CACHE = 'workouts-v14';
+var CACHE = 'workouts-v15';
 var FILES = [
   './',
   'index.html',

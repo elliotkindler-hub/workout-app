@@ -74,7 +74,7 @@
   for (var j = 0; j < n; j++) {
     var v = s.days[j].steps, x = j * bw + 1, dk = s.month + '-' + ('0' + s.days[j].day).slice(-2);
     var dl = new Date(dk + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    var tip = v == null ? dl + ': no steps recorded' : dl + ': ' + fmt(v) + ' steps' + (dk === todayK ? ' so far' : v >= s.goal ? ' · goal hit' : ' · ' + fmt(s.goal - v) + ' short');
+    var tip = v == null ? dl + ': no steps recorded' : dl + ': ' + fmt(v) + ' steps' + (dk === todayK || s.days[j].open ? ' so far' : v >= s.goal ? ' · goal hit' : ' · ' + fmt(s.goal - v) + ' short');
     var at = ' data-cx="' + (x + bw / 2 - 1).toFixed(1) + '" data-tip="' + E(tip) + '"';
     if (v == null) { svg += '<rect' + at + ' x="' + x + '" y="' + (H - pb - 2) + '" width="' + (bw - 2) + '" height="2" fill="rgba(255,255,255,.15)"/>'; continue; }
     var bh = Math.max(2, v / mx * ch); svg += '<rect' + at + ' x="' + x + '" y="' + (H - pb - bh) + '" width="' + (bw - 2) + '" height="' + bh + '" rx="2" fill="' + (v >= s.goal ? '#22c55e' : '#f59e0b') + '"/>';
@@ -100,8 +100,11 @@
   svg += '<polyline points="' + line + '" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round"/>';
   pts.forEach(function (p) { svg += '<circle cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.weight).toFixed(1) + '" r="' + (pts.length > 40 ? 1.5 : 3) + '" fill="#60a5fa" data-cx="' + X(p.date).toFixed(1) + '" data-tip="' + E(p.date + ': ' + p.weight + ' lb') + '"/>'; });
   svg += '<text x="' + pl + '" y="' + (H - 4) + '" fill="rgba(255,255,255,.55)" font-size="9">' + pts[0].date + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="end">' + pts[pts.length - 1].date + '</text></svg>';
-  var d = pts[pts.length - 1].weight - pts[0].weight;
-  return '<div class="px-card"><div class="px-h"><div class="px-t">Bodyweight history</div><div class="px-s">' + pts.length + ' weigh-ins | ' + (d > 0 ? '+' : '') + d.toFixed(1) + ' lb total</div></div>' + svg + '<div class="tap-tip hint">Tap the line to see a weigh-in</div></div>';
+  var d = pts[pts.length - 1].weight - pts[0].weight, last = pts[pts.length - 1];
+  // Latest weigh-in and when this data was made, so a stale chart (phone cache, slow refresh) is easy to spot
+  var gen = PX.data && PX.data.generatedAt ? new Date(PX.data.generatedAt) : null;
+  var upd = gen && !isNaN(gen) ? ' · updated ' + gen.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + (gen.toDateString() === new Date().toDateString() ? '' : ' ' + gen.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '';
+  return '<div class="px-card"><div class="px-h"><div class="px-t">Bodyweight history</div><div class="px-s">' + pts.length + ' weigh-ins | ' + (d > 0 ? '+' : '') + d.toFixed(1) + ' lb total</div></div>' + svg + '<div class="tap-tip hint">Tap the line to see a weigh-in</div><div class="px-s" style="text-align:center">Latest ' + E(last.date) + ': ' + last.weight + ' lb' + upd + '</div></div>';
   }
 
   function decorate() {
