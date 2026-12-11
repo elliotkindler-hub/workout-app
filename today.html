@@ -304,12 +304,20 @@
           '<div class="note">Hit 3 workouts in ' + hit + ' of the last ' + done.length + ' full weeks.</div></div>';
       }
 
+      // Logged workouts that don't line up with WHOOP's recorded lifting (wrong day, or lifting never logged)
+      function dataCheckCard(list) {
+        if (!list || !list.length) return '';
+        return '<div class="card" style="border-color:var(--amber)"><div class="label" style="color:var(--amber)">Data check</div>' +
+          list.map(function (x) { return '<div class="note" style="color:var(--text);font-size:13px">' + esc(x.text) + '</div>'; }).join('') + '</div>';
+      }
+
       function render() {
         if (!data) return;
         $('date').textContent = d(data.today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
         var t = new Date(data.generatedAt);
         $('updated').textContent = 'Updated ' + t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
         $('app').innerHTML =
+          dataCheckCard(data.dataChecks) +
           recoveryCard(data.readiness, data.recoveryHistory, data.recoveryVisits) +
           nextCard(data.nextWorkout, data.today) +
           weightCard(data.weight, data.today) +
