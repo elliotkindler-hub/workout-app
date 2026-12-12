@@ -1,5 +1,7 @@
 # Rules for AI agents (Claude and Antigravity)
 
+> **Start with the shared hub:** `elliotkindler-hub/builds-hub` (`AGENTS.md`, `PROJECTS.md`, `BACKLOG.md`). It holds the rules, roles (Claude main; Antigravity and Codex reviewers) and workflow shared by Claude, Antigravity and Codex. Pull it and this repo before working; update `HANDOFF.md` and push before you stop.
+
 This is the public app repo. The full working agreement, backlog and change log are in the private repo
 **elliotkindler-hub/workout-tracker** (`AGENTS.md`, `BACKLOG.md`, `CHANGELOG.md`). Read those first.
 
