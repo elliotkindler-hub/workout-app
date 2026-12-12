@@ -1006,8 +1006,28 @@
     }
 
     /* ==================== RENDER ==================== */
+    /* Sentry: tag practice (Sandbox) errors so they don't mix with real ones. No-op where Sentry isn't loaded. */
+    var sentrySandboxOn = null;
+    function syncSentryMode() {
+      var on = !!(state && state.sandbox);
+      if (on === sentrySandboxOn) return;
+      sentrySandboxOn = on;
+      try {
+        if (window.Sentry && typeof window.Sentry.onLoad === 'function') {
+          window.Sentry.onLoad(function() {
+            try {
+              window.Sentry.setTag('sandbox', on ? 'yes' : 'no');
+              var c = window.Sentry.getClient && window.Sentry.getClient();
+              if (c && c.getOptions) c.getOptions().environment = on ? 'sandbox' : 'production';
+            } catch (e) {}
+          });
+        }
+      } catch (e) {}
+    }
+
     function renderAll() {
       if (!state) return;
+      syncSentryMode();
 
       document.getElementById('hdrTitle').textContent = 'Session #' + state.sessionNumber + ' • ' + state.routine;
       document.getElementById('hdrSub').textContent = 'Planned ' + state.plannedDate + (state.targetsSource && state.targetsSource !== 'Planned Sessions' ? ' • ' + state.targetsSource : '');
