@@ -556,6 +556,17 @@
     .finish-btn.unlock { background: var(--surface-active); border: 1px solid var(--amber); color: #fde68a; }
     .note-ro { margin-top: 8px; font-size: 13px; color: var(--muted); font-style: italic; }
 
+    /* Pinned per-exercise notes, swap for one workout, undo a removed set */
+    .pin-note { margin-top: 6px; font-size: 13px; color: #fde68a; }
+    .pin-row { display: flex; gap: 8px; margin-top: 8px; }
+    .pin-row .note-input { flex: 1; }
+    .swap-from { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .swap-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .swap-opt { background: var(--surface); border: 1px solid var(--card-border); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .undo-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 60; display: none; align-items: center; gap: 12px; background: #232b36; border: 1px solid #3a4452; color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+    .undo-toast.show { display: flex; }
+    .undo-toast button { background: none; border: 0; color: #ff9f43; font-size: 14px; font-weight: 800; cursor: pointer; padding: 4px 6px; }
+
     .loading {
       text-align: center;
       padding: 60px 20px;
@@ -630,6 +641,8 @@
     </div>
   </div>
 
+  <div id="undoToast" class="undo-toast" role="status"><span id="undoText">Set removed</span><button type="button" onclick="undoRemoveSet()">Undo</button></div>
+
   <div id="restDock" class="rest-dock">
     <div class="rest-inner">
       <div class="rest-bar-bg"><div id="restBarFill" class="rest-bar-fill"></div></div>
@@ -685,7 +698,7 @@
     window.addEventListener('load', function() {
       updateNetStatus();
       updateStepPill();
-      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); if (readPendingQueue().length) uploadPendingPayload(); });
+      window.addEventListener('online', function() { updateNetStatus(); renderPendingBanner(); if (readPendingQueue().length) uploadPendingPayload(); flushPins_(); });
       window.addEventListener('offline', updateNetStatus);
       document.addEventListener('visibilitychange', handleVisibilityChange);
       // Any tap re-primes the timer sound so iPhone Safari lets it play later without a tap.
@@ -697,6 +710,7 @@
 
       renderPendingBanner();
       loadSessionFromServer(null);
+      loadPins_();
       tickTimer = setInterval(tickClocks, 250);
     });
 
@@ -762,7 +776,8 @@
         state.targetsSource = s.targetsSource || '';
         var srvEx = s.exercises || [];
         state.exercises = srvEx.map(function (ex) {
-          var prev = saved.exercises.filter(function (d) { return d.name === ex.name && d.curWeight != null; })[0];
+          var prev = saved.exercises.filter(function (d) { return (d.name === ex.name || d.swappedFrom === ex.name) && d.curWeight != null; })[0];
+          if (prev && prev.swappedFrom === ex.name) { prev.orig = swapOrigOf_(ex); return prev; }
           if (prev) {
             return {
               name: ex.name,
@@ -782,7 +797,7 @@
             };
           }
           return { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, targetSets: ex.targetSets, cue: ex.cue, restSec: ex.restSec, isCompound: !!ex.isCompound, curWeight: ex.targetWeight, curReps: ex.targetReps, note: '', noteOpen: false, showExtra: false };
-        }).concat(saved.exercises.filter(function (d) { return !srvEx.some(function (ex) { return ex.name === d.name; }); }));
+        }).concat(saved.exercises.filter(function (d) { return !srvEx.some(function (ex) { return ex.name === d.name || ex.name === d.swappedFrom; }); }));
         state.alreadyLogged = !!res.alreadyLogged;
         saveDraft();
         if (saved.sets && saved.sets.length) {
@@ -1126,8 +1141,12 @@
           '<div class="card-head">' +
             '<div>' +
               '<div class="ex-name">' + escapeHtml(ex.name) + '</div>' +
-              '<div class="ex-target">Target: ' + ex.targetWeight + ' lb &times; ' + escapeHtml(ex.repsDisplay) +
-                (ex.cue ? ' &bull; ' + escapeHtml(ex.cue) : '') + '</div>' +
+              (ex.swappedFrom
+                ? '<div class="ex-target">This workout only &times; ' + escapeHtml(ex.repsDisplay) + ' &bull; pick a starting weight</div>' +
+                  '<div class="swap-from">Swapped from ' + escapeHtml(ex.swappedFrom) + '. Your plan for ' + escapeHtml(ex.swappedFrom) + ' stays the same.</div>'
+                : '<div class="ex-target">Target: ' + ex.targetWeight + ' lb &times; ' + escapeHtml(ex.repsDisplay) +
+                  (ex.cue ? ' &bull; ' + escapeHtml(ex.cue) : '') + '</div>') +
+              (pins[pinKey_(ex.name)] ? '<div class="pin-note">&#128204; ' + escapeHtml(pins[pinKey_(ex.name)]) + '</div>' : '') +
             '</div>' +
             '<div class="ex-badges">' +
               '<span class="rest-tag' + (ex.isCompound ? ' compound' : '') + '">' + restFmt + ' rest</span>' +
@@ -1138,11 +1157,19 @@
           controlsHtml +
           (state.locked ? ((ex.note ? '<div class="note-ro">Note: ' + escapeHtml(ex.note) + '</div>' : '') + '<div class="card-footer" style="display:none">') : '<div class="card-footer">') +
             '<button class="ghost-btn" onclick="toggleNote(' + idx + ')">' + (ex.note ? 'Edit Note' : '+ Note') + '</button>' +
+            '<button class="ghost-btn" onclick="togglePin(' + idx + ')">' + (pins[pinKey_(ex.name)] ? 'Edit pin' : 'Pin note') + '</button>' +
+            (doneCount === 0 && !state.sandbox ? (ex.swappedFrom
+              ? '<button class="ghost-btn" onclick="undoSwap(' + idx + ')">Undo swap</button>'
+              : '<button class="ghost-btn" onclick="toggleSwap(' + idx + ')">Swap</button>') : '') +
             (isComplete && !ex.showExtra ? '<button class="ghost-btn" onclick="toggleExtraSet(' + idx + ')">+ Extra Set</button>' : '') +
           '</div>' +
+          (ex.swapOpen && doneCount === 0 && !ex.swappedFrom ? '<div class="swap-list">' + swapOptions_(ex.name).map(function (o, oi) {
+            return '<button class="swap-opt" onclick="swapExercise(' + idx + ', ' + oi + ')">' + escapeHtml(o) + '</button>'; }).join('') + '</div>' : '') +
           '<div class="note-box' + (ex.noteOpen ? ' open' : '') + '">' +
             '<input class="note-input" type="text" placeholder="Form cue, RIR, next weight..." value="' + escapeAttr(ex.note) + '" oninput="updateExNote(' + idx + ', this.value)" />' +
           '</div>' +
+          (ex.pinOpen ? '<div class="pin-row"><input class="note-input" id="pin-in-' + idx + '" type="text" maxlength="240" placeholder="Shown every workout (seat height, grip...)" value="' + escapeAttr(pins[pinKey_(ex.name)] || '') + '" />' +
+            '<button class="ghost-btn" onclick="savePin(' + idx + ')">Save</button></div>' : '') +
         '</div>'
       );
     }
@@ -1292,19 +1319,168 @@
       renderAll();
     }
 
-    function removeSet(setId) {
-      if (isLocked()) return;
-      if (!confirm('Remove this logged set?')) return;
-      state.sets = state.sets.filter(function(s) { return s.id !== setId; });
-      // Renumber sets per exercise cleanly
+    // Removing a set is instant; an Undo button stays up for 8 seconds (no confirm box).
+    var lastRemoved = null, undoTimer = null;
+    function renumberSets_() {
       var counters = {};
       for (var i = 0; i < state.sets.length; i++) {
         var exName = state.sets[i].exercise;
         counters[exName] = (counters[exName] || 0) + 1;
         state.sets[i].setNumber = counters[exName];
       }
+    }
+    function removeSet(setId) {
+      if (isLocked()) return;
+      var at = -1;
+      for (var i = 0; i < state.sets.length; i++) { if (state.sets[i].id === setId) { at = i; break; } }
+      if (at < 0) return;
+      lastRemoved = { set: state.sets[at], index: at, session: state.sessionNumber };
+      state.sets.splice(at, 1);
+      renumberSets_();
       saveDraft();
       renderAll();
+      var t = document.getElementById('undoToast');
+      document.getElementById('undoText').textContent = 'Set removed: ' + lastRemoved.set.exercise + ' ' + lastRemoved.set.weight + '\u00d7' + lastRemoved.set.reps;
+      t.classList.add('show');
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(hideUndo_, 8000);
+    }
+    function hideUndo_() { var t = document.getElementById('undoToast'); if (t) t.classList.remove('show'); lastRemoved = null; }
+    function undoRemoveSet() {
+      if (!lastRemoved || isLocked() || lastRemoved.session !== state.sessionNumber) { hideUndo_(); return; }
+      state.sets.splice(Math.min(lastRemoved.index, state.sets.length), 0, lastRemoved.set);
+      renumberSets_();
+      clearTimeout(undoTimer);
+      hideUndo_();
+      saveDraft();
+      renderAll();
+    }
+
+    /* Swap an exercise for this workout only (machine busy, equipment out). Same-movement options, adapted from
+       TrueLift's list to Elliot's home gym and preferences (no leg curl machine; he skips DB RDLs and Bulgarian
+       split squats). Sets save as "<name> (swap)", which the planner ignores, so the original lift's target and
+       history don't change. */
+    var SWAP_GROUPS_ = [
+      { match: /leg curl|hamstring/i, options: ['Cable Leg Curl', 'Band Leg Curl', 'Slider Leg Curl', 'Swiss Ball Leg Curl'] },
+      { match: /squat|leg press|hack/i, options: ['Goblet Squat', 'Barbell Back Squat', 'Leg Press', 'Hack Squat', 'Split Squat'] },
+      { match: /deadlift|rdl|hinge|good morning|hip thrust|glute bridge/i, options: ['Hex Bar RDL', 'Romanian Deadlift', 'Hip Thrust', 'Glute Bridge', 'Cable Pull-Through'] },
+      { match: /bench|chest press|push-?up|fly|dip/i, options: ['Dumbbell Bench Press', 'Barbell Bench Press', 'Incline Dumbbell Press', 'Cable Chest Press', 'Push-Up'] },
+      { match: /overhead|oh press|shoulder press|military|arnold/i, options: ['Seated Dumbbell Press', 'Barbell Overhead Press', 'Arnold Press', 'Landmine Press', 'Pike Push-Up'] },
+      { match: /row/i, options: ['Seated Cable Row', 'One-Arm Dumbbell Row', 'Chest-Supported Row', 'Barbell Row', 'Band Row'] },
+      { match: /pulldown|pull-?up|chin/i, options: ['Lat Pulldown', 'Close-Grip Pulldown', 'Assisted Pull-Up', 'Pull-Up', 'Single-Arm Cable Pulldown'] },
+      { match: /lunge|split squat|step-?up/i, options: ['Reverse Lunge', 'Walking Lunge', 'Split Squat', 'Step-Up', 'Goblet Squat'] },
+      { match: /curl/i, options: ['Dumbbell Curl', 'Cable Curl', 'Hammer Curl', 'EZ-Bar Curl', 'Band Curl'] },
+      { match: /tricep|pushdown|skull|extension/i, options: ['Cable Tricep Pushdown', 'Overhead Cable Extension', 'Dumbbell Skull Crusher', 'Close-Grip Push-Up', 'Bench Dip'] },
+      { match: /calf/i, options: ['Standing Calf Raise', 'Seated Calf Raise', 'Single-Leg Calf Raise'] },
+      { match: /face pull|rear delt|reverse fly/i, options: ['Face Pull', 'Rear Delt Fly', 'Band Pull-Apart'] },
+      { match: /lateral|raise/i, options: ['Dumbbell Lateral Raise', 'Cable Lateral Raise', 'Band Lateral Raise', 'Lean-Away Lateral Raise'] },
+      { match: /plank|ab|core|crunch|pallof/i, options: ['Plank', 'Dead Bug', 'Pallof Press', 'Cable Crunch'] }
+    ];
+    function swapOptions_(name) {
+      var g = null;
+      for (var i = 0; i < SWAP_GROUPS_.length; i++) { if (SWAP_GROUPS_[i].match.test(name)) { g = SWAP_GROUPS_[i]; break; } }
+      var opts = g ? g.options : ['Dumbbell variation', 'Cable variation', 'Band variation'];
+      return opts.filter(function (o) { return o.toLowerCase() !== String(name).toLowerCase(); }).slice(0, 5);
+    }
+    function swapOrigOf_(ex) {
+      return { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, cue: ex.cue, curWeight: ex.targetWeight, curReps: ex.targetReps };
+    }
+    function hasSetsFor_(name) { return state.sets.some(function (s) { return s.exercise === name; }); }
+    function toggleSwap(idx) {
+      if (isLocked()) return;
+      var ex = state.exercises[idx];
+      ex.swapOpen = !ex.swapOpen;
+      saveDraft();
+      renderAll();
+    }
+    function swapExercise(idx, optIdx) {
+      if (isLocked()) return;
+      var ex = state.exercises[idx];
+      if (ex.swappedFrom || hasSetsFor_(ex.name)) return;
+      var alt = swapOptions_(ex.name)[optIdx];
+      if (!alt) return;
+      ex.orig = swapOrigOf_(ex);
+      ex.orig.curWeight = ex.curWeight; ex.orig.curReps = ex.curReps;
+      ex.swappedFrom = ex.name;
+      ex.name = alt + ' (swap)';
+      ex.cue = '';
+      ex.targetWeight = 0;
+      ex.curWeight = 0;
+      ex.swapOpen = false;
+      saveDraft();
+      renderAll();
+    }
+    function undoSwap(idx) {
+      if (isLocked()) return;
+      var ex = state.exercises[idx];
+      if (!ex.swappedFrom || hasSetsFor_(ex.name)) return;
+      var o = ex.orig || { name: ex.swappedFrom };
+      ex.name = o.name; ex.targetWeight = o.targetWeight; ex.targetReps = o.targetReps; ex.repsDisplay = o.repsDisplay; ex.cue = o.cue;
+      ex.curWeight = o.curWeight != null ? o.curWeight : o.targetWeight; ex.curReps = o.curReps != null ? o.curReps : o.targetReps;
+      delete ex.swappedFrom; delete ex.orig;
+      saveDraft();
+      renderAll();
+    }
+
+    /* Pinned notes (seat height, grip): one per exercise, shown every workout. Saved in the Sheet ("Exercise Notes"
+       tab) through the app API; the phone keeps a copy and an unsent queue that uploads on its own (rule 12). */
+    var PINS_KEY = 'wa_pins_v1', PINS_PENDING_KEY = 'wa_pins_pending_v1', pinsInFlight = {};
+    var pins = (function () { try { return JSON.parse(localStorage.getItem(PINS_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+    function pinKey_(name) { return String(name || '').replace(/\s*\(swap\)\s*$/i, '').trim(); }
+    function writePins_() { try { localStorage.setItem(PINS_KEY, JSON.stringify(pins)); } catch (e) {} }
+    function loadPins_() {
+      flushPins_();
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(function (p) {
+          if (!p || typeof p !== 'object' || Array.isArray(p)) return;
+          var pend = readJson(PINS_PENDING_KEY) || {};
+          pins = {};
+          Object.keys(p).forEach(function (k) { if (p[k]) pins[k] = String(p[k]); });
+          Object.keys(pend).forEach(function (k) { if (pend[k]) pins[k] = pend[k]; else delete pins[k]; });
+          writePins_();
+          renderAll();
+        })
+        .withFailureHandler(function () {})
+        .getExercisePins();
+    }
+    function flushPins_() {
+      var pend = readJson(PINS_PENDING_KEY) || {};
+      if (typeof google === 'undefined' || !google.script || !google.script.run || !navigator.onLine) return;
+      Object.keys(pend).forEach(function (k) {
+        var val = pend[k];
+        if (pinsInFlight[k] === val) return; // already sending this exact change
+        pinsInFlight[k] = val;
+        google.script.run
+          .withSuccessHandler(function (r) {
+            if (pinsInFlight[k] === val) delete pinsInFlight[k];
+            if (!r || r.ok === false) return;
+            var cur = readJson(PINS_PENDING_KEY) || {};
+            if (cur[k] === val) { delete cur[k]; try { localStorage.setItem(PINS_PENDING_KEY, JSON.stringify(cur)); } catch (e) {} }
+          })
+          .withFailureHandler(function () { if (pinsInFlight[k] === val) delete pinsInFlight[k]; })
+          .saveExercisePin(k, val);
+      });
+    }
+    function togglePin(idx) {
+      if (isLocked()) return;
+      var ex = state.exercises[idx];
+      ex.pinOpen = !ex.pinOpen;
+      renderAll();
+      if (ex.pinOpen) { var el = document.getElementById('pin-in-' + idx); if (el) el.focus(); }
+    }
+    function savePin(idx) {
+      if (isLocked()) return;
+      var ex = state.exercises[idx], el = document.getElementById('pin-in-' + idx);
+      var key = pinKey_(ex.name), val = el ? String(el.value).trim().slice(0, 240) : '';
+      if (val) pins[key] = val; else delete pins[key];
+      writePins_();
+      var pend = readJson(PINS_PENDING_KEY) || {};
+      pend[key] = val;
+      try { localStorage.setItem(PINS_PENDING_KEY, JSON.stringify(pend)); } catch (e) {}
+      ex.pinOpen = false;
+      renderAll();
+      flushPins_();
     }
 
     function toggleNote(idx) {

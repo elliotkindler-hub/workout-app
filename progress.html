@@ -404,6 +404,17 @@
     border-radius: 8px;
     padding: 7px 10px;
   }
+  /* Tap a calendar day to see that workout */
+  .cal-day.workout { cursor: pointer; }
+  .cal-day.sel { outline: 2px solid #ffd2a8; outline-offset: -2px; }
+  .cal-hint { margin-top: 8px; font-size: 12px; color: var(--muted, #8a94a3); }
+  .cal-detail:empty { display: none; }
+  .cal-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid #232b36; }
+  .cal-sess + .cal-sess { margin-top: 10px; }
+  .cal-sess-head { font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+  .cal-ex { font-size: 13px; line-height: 1.5; color: #d6dbe3; }
+  .cal-ex-n { font-weight: 700; color: #fff; }
+  .cal-warm { opacity: 0.55; }
 </style>
 
 </head>
@@ -595,6 +606,74 @@
     }).join('');
   }
 
+  /* Full set history from the Sheet (same read-only API call TrueLift's import uses). Loaded on first need, kept for
+     this visit; the last copy is kept on the phone so a tapped day still shows offline. */
+  var histData = null, histWaiters = null;
+  function loadHistory_(cb) {
+    if (histData) { cb(histData); return; }
+    if (histWaiters) { histWaiters.push(cb); return; }
+    histWaiters = [cb];
+    var done = function (d, err) { var w = histWaiters; histWaiters = null; w.forEach(function (f) { f(d, err); }); };
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && Array.isArray(res.sessions)) { histData = res; try { localStorage.setItem('paHist', JSON.stringify({ sessions: res.sessions })); } catch (e) {} done(res); }
+        else done(null, 'No workout history came back.');
+      })
+      .withFailureHandler(function (err) {
+        var cached = null; try { cached = JSON.parse(localStorage.getItem('paHist') || 'null'); } catch (e) {}
+        if (cached && Array.isArray(cached.sessions)) done(cached); else done(null, (err && err.message) || 'Could not reach the Sheet.');
+      })
+      .exportForLiftLogger();
+  }
+  function showDayWorkout(ymd) {
+    var box = document.getElementById('calDetail'); if (!box) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.cal-day.sel'), function (el) { el.classList.remove('sel'); });
+    var cell = document.querySelector('.cal-day[data-day="' + ymd + '"]'); if (cell) cell.classList.add('sel');
+    box.innerHTML = '<div class="card-sub">Loading ' + esc(ymd) + '...</div>';
+    loadHistory_(function (h, err) {
+      if (!document.getElementById('calDetail')) return;
+      if (!h) { box.innerHTML = '<div class="card-sub">' + esc(err || 'Could not load that day.') + '</div>'; return; }
+      var ss = h.sessions.filter(function (s) { return s.date === ymd; });
+      if (!ss.length) { box.innerHTML = '<div class="card-sub">No sets logged in the Sheet for ' + esc(ymd) + '.</div>'; return; }
+      box.innerHTML = ss.map(function (s) {
+        var order = [], by = {};
+        (s.sets || []).forEach(function (x) { var k = x.exercise || x.canonical; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(x); });
+        return '<div class="cal-sess"><div class="cal-sess-head">Session #' + esc(s.n) + (s.routine ? ' &middot; ' + esc(s.routine) : '') + (s.durationMin ? ' &middot; ' + esc(s.durationMin) + ' min' : '') + '</div>' +
+          order.map(function (k) {
+            return '<div class="cal-ex"><span class="cal-ex-n">' + esc(k) + '</span> ' + by[k].map(function (x) {
+              return '<span class="' + (/warm|ramp/i.test(x.setType || '') ? 'cal-warm' : '') + '">' + esc(x.weight) + '&times;' + esc(x.reps) + '</span>'; }).join(', ') + '</div>';
+          }).join('') + '</div>';
+      }).join('');
+    });
+  }
+  function csvCell_(v) { var t = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+  function buildSetsCsv_(sessions) {
+    var rows = [['Date', 'Session #', 'Workout', 'Exercise', 'Set', 'Weight (lb)', 'Reps', 'RIR', 'Set type', 'Note']];
+    sessions.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.n - b.n); }).forEach(function (s) {
+      (s.sets || []).forEach(function (x) { rows.push([s.date, s.n, s.routine || '', x.exercise || x.canonical || '', x.set, x.weight, x.reps, x.rir === null || x.rir === undefined ? '' : x.rir, x.setType || '', x.note || '']); });
+    });
+    return rows.map(function (r) { return r.map(csvCell_).join(','); }).join('\r\n') + '\r\n';
+  }
+  function downloadSetsCsv() {
+    var msg = document.getElementById('csvMsg'), btn = document.getElementById('csvBtn');
+    if (btn) btn.disabled = true; if (msg) msg.textContent = 'Reading the Sheet...';
+    loadHistory_(function (h, err) {
+      if (btn) btn.disabled = false;
+      if (!h) { if (msg) msg.textContent = err || 'Could not load sets.'; return; }
+      var csv = buildSetsCsv_(h.sessions), n = csv.split('\r\n').length - 2;
+      var name = 'workout-sets-' + new Date().toISOString().slice(0, 10) + '.csv';
+      var blob = new Blob([csv], { type: 'text/csv' });
+      var file = null; try { file = new File([blob], name, { type: 'text/csv' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share({ files: [file], title: name }).catch(function () {});
+      } else {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      }
+      if (msg) msg.textContent = n + ' sets exported.';
+    });
+  }
+
   function render() {
     if (!appState.data) return;
     if (appState.view === 'monthly') {
@@ -621,7 +700,7 @@
     html += miniCard(m.strength.label || 'STRENGTH HELD', m.strength.value, m.strength.sub, 'coral');
     html += '</div>';
 
-    html += renderCalendarCard(m.calendar);
+    html += renderCalendarCard(m.calendar, m.month);
     if ((data.withings || []).filter(function (r) { return m.month && r.date && r.date.indexOf(m.month) === 0; }).length < 2) html += renderDashboardBodyCompSection(m.bodyCompTitle, m.bodyCompSub, m.bodyComp);
 
     var monthWithings = (data.withings || []).filter(function (r) {
@@ -648,6 +727,10 @@
     html += renderHeatmapCard(a.heatmap);
     if ((data.withings || []).length < 2) html += renderDashboardBodyCompSection(a.bodyCompTitle, a.bodyCompSub, a.bodyComp);
     if ((data.withings || []).length >= 2) html += renderWithingsTrendsSection(data.withings || [], 'All-time raw Withings Data');
+    html += '<div class="card" style="margin-top:10px;"><div class="card-lbl">EXPORT</div>' +
+      '<div class="card-sub">Every logged set from the Sheet, as a CSV file for Excel or Google Sheets.</div>' +
+      '<button class="seg-btn active" id="csvBtn" style="margin-top:10px;width:100%;" onclick="downloadSetsCsv()">Download all sets (CSV)</button>' +
+      '<div class="card-sub" id="csvMsg"></div></div>';
 
     return html;
   }
@@ -676,7 +759,7 @@
     );
   }
 
-  function renderCalendarCard(rows) {
+  function renderCalendarCard(rows, month) {
     var dows = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
     var grid = dows.map(function (d) { return '<div class="cal-dow">' + d + '</div>'; }).join('');
     (rows || []).forEach(function (r) {
@@ -684,7 +767,9 @@
         if (!cell.day) {
           grid += '<div class="cal-day empty"></div>';
         } else {
-          grid += '<div class="cal-day' + (cell.workout ? ' workout' : '') + (cell.recovery ? ' recovery' + (cell.recoveryScheduled ? ' sched' : '') : '') + '"' + (cell.recovery ? ' title="' + esc(cell.recovery + (cell.recoveryScheduled ? ' (scheduled)' : '')) + '"' : '') + '>' + esc(cell.day) + (cell.recovery ? '<i class="rec-dot"></i>' : '') + '</div>';
+          var ymd = (month && /^\d{4}-\d{2}$/.test(month)) ? month + '-' + ('0' + cell.day).slice(-2) : '';
+          grid += '<div class="cal-day' + (cell.workout ? ' workout' : '') + (cell.recovery ? ' recovery' + (cell.recoveryScheduled ? ' sched' : '') : '') + '"' + (cell.recovery ? ' title="' + esc(cell.recovery + (cell.recoveryScheduled ? ' (scheduled)' : '')) + '"' : '') +
+            (cell.workout && ymd ? ' role="button" tabindex="0" data-day="' + ymd + '" onclick="showDayWorkout(\'' + ymd + '\')"' : '') + '>' + esc(cell.day) + (cell.recovery ? '<i class="rec-dot"></i>' : '') + '</div>';
         }
       });
     });
@@ -697,6 +782,8 @@
           '<span><span class="dot" style="background:#1a2029;border:1px solid #232b36;"></span>Rest Day</span>' +
           '<span><span class="dot" style="background:#8f7bff;"></span>Massage / Chiro</span>' +
         '</div>' +
+        '<div class="cal-hint">Tap a workout day to see what you lifted.</div>' +
+        '<div id="calDetail" class="cal-detail"></div>' +
       '</div>'
     );
   }
