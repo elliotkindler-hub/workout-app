@@ -545,6 +545,12 @@
     .rir-q { font-size: 12px; color: var(--muted); margin-right: 2px; }
     .rir-btn { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #2c3542; background: #1a2029; color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; }
     .chip-rir { font-size: 11px; font-weight: 700; color: #86efac; opacity: 0.85; }
+    /* Plates per side under the weight, and new-best badges */
+    .plates-line { margin-top: 8px; font-size: 13px; color: var(--muted); }
+    .plates-line b { color: var(--text); font-weight: 700; }
+    .chip-best { font-size: 11px; font-weight: 800; color: #fbbf24; }
+    .best-list { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); font-size: 14px; }
+    .best-list .best-h { font-weight: 800; color: #fbbf24; margin-bottom: 4px; }
 
     /* Locked (logged) session */
     .lock-head { font-size: 17px; font-weight: 800; color: #bbf7d0; margin-bottom: 4px; }
@@ -689,6 +695,8 @@
     var WC_SESSION_KEY = 'elliot_wc_session_v1';
     var SANDBOX_REST_SEC = 10;  // short rests so the timer chime can be tested quickly
     var lastRealExercises = [];
+    var serverBests = {};   // best working set so far per lift, from the Sheet (estimated 1RM)
+    var plateSet = [45, 35, 25, 10, 5, 2.5]; // plates per side you can load; Targets tab "Plates (lb)" overrides
 
     /* ==================== INIT ==================== */
     window.addEventListener('load', function() {
@@ -759,6 +767,8 @@
       }
       var s = res.session;
       lastRealExercises = s.exercises || [];
+      serverBests = res.bests || {};
+      if (res.plates && res.plates.length) plateSet = res.plates;
       var saved = readJson(DRAFT_KEY);
 
       // Resume in-progress phone draft if it matches the same Session #
@@ -1092,8 +1102,9 @@
 
       var chipsHtml = '';
       if (doneCount > 0) {
+        var bestIds = newBests_().ids;
         chipsHtml = '<div class="logged-list">' + logged.map(function(s) {
-          return '<span class="set-chip">S' + s.setNumber + ': ' + s.weight + '×' + s.reps + ((s.rir === 0 || s.rir) ? ' <span class="chip-rir">' + rirLabel_(s.rir) + '</span>' : '') +
+          return '<span class="set-chip">S' + s.setNumber + ': ' + s.weight + '×' + s.reps + (bestIds[s.id] ? ' <span class="chip-best">&#9733; New best</span>' : '') + ((s.rir === 0 || s.rir) ? ' <span class="chip-rir">' + rirLabel_(s.rir) + '</span>' : '') +
             (state.locked ? '' : ' <button class="chip-del" onclick="removeSet(\'' + s.id + '\')" aria-label="Remove set">&times;</button>') + '</span>';
         }).join('') + '</div>';
       }
@@ -1129,6 +1140,7 @@
                 '</div>' +
               '</div>' +
             '</div>' +
+            '<div class="plates-line" id="plates-' + idx + '">' + platesText_(ex.name, ex.curWeight) + '</div>' +
             '<button class="log-btn" id="log-btn-' + idx + '" onclick="logSet(' + idx + ')">LOG SET ' + nextSetNum + ' &nbsp;&bull;&nbsp; ' + ex.curWeight + ' lb &times; ' + ex.curReps + '</button>' +
           '</div>';
       }
@@ -1196,6 +1208,54 @@
     });
     window.addEventListener('load', function() { setTimeout(wcFold, 0); setTimeout(wcFold, 2500); });
 
+    /* ==================== PLATES & NEW BESTS ==================== */
+    // Bar for each barbell lift (same bars as the ramp-up sets); dumbbell and machine lifts get no plate line.
+    function barFor_(name) {
+      var n = String(name || '');
+      if (/goblet|dumbbell|\bdb\b|chest press|split|cable|pulldown|row|raise|curl|bridge|pushdown|press\s*\(swap\)/i.test(n) && !/barbell/i.test(n)) return null;
+      if (/hex|trap bar|rdl|deadlift/i.test(n)) return 45;
+      if (/squat|bench/i.test(n)) return 35;
+      return null;
+    }
+    // Plates per side for a total weight, largest first, from the plates you have. Null if it can't be made exactly.
+    function platesPerSide_(total, bar) {
+      var side = Math.round(((Number(total) || 0) - bar) / 2 * 100) / 100;
+      if (side < 0) return null;
+      var out = [];
+      plateSet.slice().sort(function (a, b) { return b - a; }).forEach(function (p) { while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 100) / 100; } });
+      return side > 0.001 ? null : out;
+    }
+    function platesText_(name, weight) {
+      var bar = barFor_(name);
+      if (bar === null || !(Number(weight) > 0)) return '';
+      var per = platesPerSide_(weight, bar);
+      if (per === null) return 'Can&rsquo;t load ' + weight + ' lb exactly with your plates (' + bar + ' lb bar)';
+      return 'Per side: <b>' + (per.length ? per.join(' + ') : 'empty bar') + '</b> &middot; ' + bar + ' lb bar';
+    }
+    function e1rm_(w, r) { return Math.round((Number(w) || 0) * (1 + (Number(r) || 0) / 30) * 10) / 10; }
+    // A logged set is a new best when its estimated 1RM beats the Sheet's best so far and every earlier set today.
+    // Lifts with no history yet (first time, or a one-workout swap) and ramp-ups never get a badge.
+    function newBests_() {
+      var ids = {}, list = [], top = {};
+      if (!state || state.sandbox || state.loggedView) return { ids: ids, list: list };
+      state.sets.forEach(function (s) {
+        var prior = serverBests[s.exercise];
+        if (!prior || isRamp_(s.exercise)) return;
+        var e = e1rm_(s.weight, s.reps), bar = Math.max(prior.e1rm, top[s.exercise] || 0);
+        if (e > bar) { ids[s.id] = true; list = list.filter(function (x) { return x.exercise !== s.exercise; }); list.push({ exercise: s.exercise, weight: s.weight, reps: s.reps, e1rm: e, was: prior }); }
+        top[s.exercise] = Math.max(top[s.exercise] || 0, e);
+      });
+      return { ids: ids, list: list };
+    }
+    function bestsSummaryHtml_() {
+      var list = newBests_().list;
+      if (!list.length) return '';
+      return '<div class="best-list"><div class="best-h">&#9733; ' + list.length + ' new best' + (list.length > 1 ? 's' : '') + ' today</div>' +
+        list.map(function (b) {
+          return '<div>' + escapeHtml(b.exercise) + ': ' + b.weight + ' lb &times; ' + b.reps + ' <span style="color:var(--muted)">(est. 1RM ' + Math.round(b.e1rm) + ', best was ' + b.was.weight + '&times;' + b.was.reps + ')</span></div>';
+        }).join('') + '</div>';
+    }
+
     function renderFinishCard() {
       if (state.locked) return renderLockedCard();
       var totalSets = state.sets.length;
@@ -1212,6 +1272,7 @@
             '<button class="toggle-btn' + (state.cooldown ? ' on' : '') + '" onclick="toggleFlag(\'cooldown\')">Cool-down: ' + (state.cooldown ? 'Yes' : 'No') + '</button>' +
           '</div>' +
           '<input class="note-input" type="text" placeholder="Optional overall session notes..." value="' + escapeAttr(state.sessionNotes || '') + '" oninput="updateSessionNotes(this.value)" />' +
+          bestsSummaryHtml_() +
           '<div class="summary-strip">' +
             '<div><div class="sum-num">' + totalSets + '</div><div class="sum-lbl">Sets</div></div>' +
             '<div><div class="sum-num">' + Math.round(totalVol).toLocaleString() + '</div><div class="sum-lbl">Volume (lb)</div></div>' +
@@ -1248,6 +1309,8 @@
       var bEl = document.getElementById('log-btn-' + idx);
       if (wEl) wEl.value = ex.curWeight;
       if (rEl) rEl.value = ex.curReps;
+      var pEl = document.getElementById('plates-' + idx);
+      if (pEl) pEl.innerHTML = platesText_(ex.name, ex.curWeight);
       if (bEl) {
         var nextSetNum = state.sets.filter(function(s) { return s.exercise === ex.name; }).length + 1;
         bEl.innerHTML = 'LOG SET ' + nextSetNum + ' &nbsp;&bull;&nbsp; ' + ex.curWeight + ' lb &times; ' + ex.curReps;

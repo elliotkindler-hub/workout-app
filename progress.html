@@ -734,6 +734,7 @@
     html += renderMonthlyStepsChartCard(c.monthlySteps || []);
     html += renderWorkoutsPerWeekCard(c.workoutsPerWeek || []);
     html += renderBig3ProgressionCard(c.big3Progression || {});
+    html += renderLiftE1rmCard((c.big3Progression || {}).lifts || {});
     html += renderHeatmapCard(a.heatmap);
     if ((data.withings || []).length < 2) html += renderDashboardBodyCompSection(a.bodyCompTitle, a.bodyCompSub, a.bodyComp);
     if ((data.withings || []).length >= 2) html += renderWithingsTrendsSection(data.withings || [], 'All-time raw Withings Data');
@@ -949,6 +950,37 @@
         '</div>' +
       '</div>'
     );
+  }
+
+  // Estimated 1RM trend for any lift: pick one from the list (the choice is remembered on this phone).
+  var liftSeries = {};
+  function renderLiftE1rmCard(lifts) {
+    liftSeries = lifts || {};
+    var names = Object.keys(liftSeries).filter(function (n) { return (liftSeries[n] || []).length; }).sort();
+    if (!names.length) return '';
+    var pick = null;
+    try { pick = localStorage.getItem('wa_lift_pick'); } catch (e) {}
+    if (names.indexOf(pick) < 0) pick = names.filter(function (n) { return liftSeries[n].length > 1; })[0] || names[0];
+    return '<div class="card purple" id="liftE1rmCard">' + liftE1rmInner_(names, pick) + '</div>';
+  }
+  function liftE1rmInner_(names, pick) {
+    var pts = liftSeries[pick] || [];
+    var first = pts[0], last = pts[pts.length - 1];
+    var change = pts.length > 1 ? (last.val - first.val) : 0;
+    return '<div class="card-lbl">ESTIMATED 1RM BY LIFT (LBS)</div>' +
+      '<select class="month-select" aria-label="Lift" style="margin:8px 0;width:100%;" onchange="pickLiftE1rm(this.value)">' +
+        names.map(function (n) { return '<option' + (n === pick ? ' selected' : '') + ' value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') +
+      '</select>' +
+      (pts.length > 1
+        ? '<div class="chart-wrap">' + buildLineSvg(pts, '#8f7bff', 0, 'lb') + '</div>' +
+          '<div class="card-sub">' + pts.length + ' sessions &middot; ' + fmtNum(first.val, 0) + ' &rarr; ' + fmtNum(last.val, 0) + ' lb (' + (change >= 0 ? '+' : '') + fmtNum(change, 0) + ')</div>'
+        : '<div class="trend-msg">One session so far (' + fmtNum(pts[0] ? pts[0].val : 0, 0) + ' lb). The trend shows after the next one.</div>');
+  }
+  function pickLiftE1rm(name) {
+    try { localStorage.setItem('wa_lift_pick', name); } catch (e) {}
+    var card = document.getElementById('liftE1rmCard');
+    var names = Object.keys(liftSeries).filter(function (n) { return (liftSeries[n] || []).length; }).sort();
+    if (card) card.innerHTML = liftE1rmInner_(names, name);
   }
 
   /* ==================== INLINE SVG CHARTS ==================== */
