@@ -179,13 +179,17 @@
       })
       .exportForLiftLogger();
   }
+  var dayReq = 0;
   function showDayWorkout(ymd) {
+    var req = ++dayReq;
     var box = document.getElementById('calDetail'); if (!box) return;
     Array.prototype.forEach.call(document.querySelectorAll('.cal-day.sel'), function (el) { el.classList.remove('sel'); });
     var cell = document.querySelector('.cal-day[data-day="' + ymd + '"]'); if (cell) cell.classList.add('sel');
     box.innerHTML = '<div class="card-sub">Loading ' + esc(ymd) + '...</div>';
     loadHistory_(function (h, err) {
-      if (!document.getElementById('calDetail')) return;
+      // The page may have redrawn while the Sheet was loading, or another day was tapped
+      box = document.getElementById('calDetail');
+      if (!box || req !== dayReq) return;
       if (!h) { box.innerHTML = '<div class="card-sub">' + esc(err || 'Could not load that day.') + '</div>'; return; }
       var ss = h.sessions.filter(function (s) { return s.date === ymd; });
       if (!ss.length) { box.innerHTML = '<div class="card-sub">No sets logged in the Sheet for ' + esc(ymd) + '.</div>'; return; }
@@ -216,17 +220,21 @@
     loadHistory_(function (h, err) {
       if (btn) btn.disabled = false;
       if (!h) { if (msg) msg.textContent = err || 'Could not load sets.'; return; }
-      var csv = buildSetsCsv_(h.sessions), n = csv.split('\r\n').length - 2;
+      var csv = buildSetsCsv_(h.sessions), n = h.sessions.reduce(function (t, s) { return t + (s.sets || []).length; }, 0);
+      var said = function (t) { if (msg) msg.textContent = t; };
       var name = 'workout-sets-' + localYmd_(new Date()) + '.csv';
       var blob = new Blob([csv], { type: 'text/csv' });
       var file = null; try { file = new File([blob], name, { type: 'text/csv' }); } catch (e) {}
       if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-        navigator.share({ files: [file], title: name }).catch(function () {});
+        // iPhone only opens the share sheet right after a tap; if loading took too long, the sets are ready for a second tap
+        navigator.share({ files: [file], title: name }).then(function () { said(n + ' sets exported.'); }, function (e) {
+          said(e && e.name === 'AbortError' ? 'Not saved.' : 'Ready. Tap Download again to save ' + n + ' sets.');
+        });
       } else {
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
         document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+        said(n + ' sets exported.');
       }
-      if (msg) msg.textContent = n + ' sets exported.';
     });
   }
 

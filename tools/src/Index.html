@@ -563,7 +563,7 @@
     .swap-from { margin-top: 4px; font-size: 12px; color: var(--muted); }
     .swap-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .swap-opt { background: var(--surface); border: 1px solid var(--card-border); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .undo-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 60; display: none; align-items: center; gap: 12px; background: #232b36; border: 1px solid #3a4452; color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+    .undo-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 90; display: none; align-items: center; gap: 12px; background: #232b36; border: 1px solid #3a4452; color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
     .undo-toast.show { display: flex; }
     .undo-toast button { background: none; border: 0; color: #ff9f43; font-size: 14px; font-weight: 800; cursor: pointer; padding: 4px 6px; }
 
@@ -753,6 +753,7 @@
     }
 
     function initStateFromServer(res) {
+      hideUndo_();
       // Logged sessions open read-only (locked) straight from the Sheet.
       if (res.loggedView && res.logged) {
         state = buildLoggedState(res);
@@ -858,6 +859,7 @@
 
     /* ==================== SANDBOX (practice only, never sent to the Sheet) ==================== */
     function enterSandbox() {
+      hideUndo_();
       dismissRest();
       var src = (lastRealExercises && lastRealExercises.length) ? lastRealExercises : [
         { name: 'Practice Lift', targetWeight: 100, targetReps: 8, repsDisplay: '8', targetSets: 3, cue: '', isCompound: true }
@@ -1157,8 +1159,8 @@
           controlsHtml +
           (state.locked ? ((ex.note ? '<div class="note-ro">Note: ' + escapeHtml(ex.note) + '</div>' : '') + '<div class="card-footer" style="display:none">') : '<div class="card-footer">') +
             '<button class="ghost-btn" onclick="toggleNote(' + idx + ')">' + (ex.note ? 'Edit Note' : '+ Note') + '</button>' +
-            '<button class="ghost-btn" onclick="togglePin(' + idx + ')">' + (pins[pinKey_(ex.name)] ? 'Edit pin' : 'Pin note') + '</button>' +
-            (doneCount === 0 && !state.sandbox ? (ex.swappedFrom
+            (state.sandbox ? '' : '<button class="ghost-btn" onclick="togglePin(' + idx + ')">' + (pins[pinKey_(ex.name)] ? 'Edit pin' : 'Pin note') + '</button>') +
+            (doneCount === 0 && !state.sandbox && !isRamp_(ex.name) ? (ex.swappedFrom
               ? '<button class="ghost-btn" onclick="undoSwap(' + idx + ')">Undo swap</button>'
               : '<button class="ghost-btn" onclick="toggleSwap(' + idx + ')">Swap</button>') : '') +
             (isComplete && !ex.showExtra ? '<button class="ghost-btn" onclick="toggleExtraSet(' + idx + ')">+ Extra Set</button>' : '') +
@@ -1347,7 +1349,9 @@
     }
     function hideUndo_() { var t = document.getElementById('undoToast'); if (t) t.classList.remove('show'); lastRemoved = null; }
     function undoRemoveSet() {
-      if (!lastRemoved || isLocked() || lastRemoved.session !== state.sessionNumber) { hideUndo_(); return; }
+      // Only back onto an exercise that still has a card: after a swap or a reset the set would be saved but never shown
+      var gone = !lastRemoved || !state.exercises.some(function (e) { return e.name === lastRemoved.set.exercise; });
+      if (gone || isUploading || isLocked() || lastRemoved.session !== state.sessionNumber) { hideUndo_(); return; }
       state.sets.splice(Math.min(lastRemoved.index, state.sets.length), 0, lastRemoved.set);
       renumberSets_();
       clearTimeout(undoTimer);
@@ -1379,7 +1383,7 @@
     ];
     function swapOptions_(name) {
       // Skip options already taken by another swap today: two exercises can't share one name, or their sets would merge.
-      var taken = state.exercises.map(function (e) { return e.swappedFrom ? pinKey_(e.name).toLowerCase() : ''; });
+      var taken = state.exercises.map(function (e) { return e.swappedFrom || /\(swap\)\s*$/i.test(e.name) ? pinKey_(e.name).toLowerCase() : ''; });
       var g = null;
       for (var i = 0; i < SWAP_GROUPS_.length; i++) { if (SWAP_GROUPS_[i].match.test(name)) { g = SWAP_GROUPS_[i]; break; } }
       var opts = g ? g.options : ['Dumbbell variation', 'Cable variation', 'Band variation'];
@@ -1388,6 +1392,8 @@
     function swapOrigOf_(ex) {
       return { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, cue: ex.cue, curWeight: ex.targetWeight, curReps: ex.targetReps };
     }
+    // Ramp-ups save as warm-up sets because of their name, so they can't be swapped: the swap would count as a working set
+    function isRamp_(name) { return /ramp-?up/i.test(String(name || '')); }
     function hasSetsFor_(name) { return state.sets.some(function (s) { return s.exercise === name; }); }
     function toggleSwap(idx) {
       if (isLocked()) return;
@@ -1399,9 +1405,10 @@
     function swapExercise(idx, optIdx) {
       if (isLocked()) return;
       var ex = state.exercises[idx];
-      if (ex.swappedFrom || hasSetsFor_(ex.name)) return;
+      if (ex.swappedFrom || isRamp_(ex.name) || hasSetsFor_(ex.name)) return;
       var alt = swapOptions_(ex.name)[optIdx];
       if (!alt) return;
+      hideUndo_();
       ex.orig = swapOrigOf_(ex);
       ex.orig.curWeight = ex.curWeight; ex.orig.curReps = ex.curReps;
       ex.swappedFrom = ex.name;
@@ -1417,6 +1424,7 @@
       if (isLocked()) return;
       var ex = state.exercises[idx];
       if (!ex.swappedFrom || hasSetsFor_(ex.name)) return;
+      hideUndo_();
       var o = ex.orig || { name: ex.swappedFrom };
       ex.name = o.name; ex.targetWeight = o.targetWeight; ex.targetReps = o.targetReps; ex.repsDisplay = o.repsDisplay; ex.cue = o.cue;
       ex.curWeight = o.curWeight != null ? o.curWeight : o.targetWeight; ex.curReps = o.curReps != null ? o.curReps : o.targetReps;
@@ -1427,16 +1435,18 @@
 
     /* Pinned notes (seat height, grip): one per exercise, shown every workout. Saved in the Sheet ("Exercise Notes"
        tab) through the app API; the phone keeps a copy and an unsent queue that uploads on its own (rule 12). */
-    var PINS_KEY = 'wa_pins_v1', PINS_PENDING_KEY = 'wa_pins_pending_v1', pinsInFlight = {};
+    var PINS_KEY = 'wa_pins_v1', PINS_PENDING_KEY = 'wa_pins_pending_v1', pinsInFlight = {}, pinsEdits = 0;
     var pins = (function () { try { return JSON.parse(localStorage.getItem(PINS_KEY) || '{}') || {}; } catch (e) { return {}; } })();
     function pinKey_(name) { return String(name || '').replace(/\s*\(swap\)\s*$/i, '').trim(); }
     function writePins_() { try { localStorage.setItem(PINS_KEY, JSON.stringify(pins)); } catch (e) {} }
-    function loadPins_() {
-      flushPins_();
+    // Unsent changes go first, then the Sheet's copy is read, so a slow read can't bring back an older note
+    function loadPins_() { flushPins_(fetchPins_); }
+    function fetchPins_() {
+      var edits = pinsEdits;
       if (typeof google === 'undefined' || !google.script || !google.script.run) return;
       google.script.run
         .withSuccessHandler(function (p) {
-          if (!p || typeof p !== 'object' || Array.isArray(p)) return;
+          if (!p || typeof p !== 'object' || Array.isArray(p) || edits !== pinsEdits) return; // edited meanwhile: the phone's copy is newer
           var pend = readJson(PINS_PENDING_KEY) || {};
           pins = {};
           Object.keys(p).forEach(function (k) { if (p[k]) pins[k] = String(p[k]); });
@@ -1447,35 +1457,43 @@
         .withFailureHandler(function () {})
         .getExercisePins();
     }
-    function flushPins_() {
-      var pend = readJson(PINS_PENDING_KEY) || {};
-      if (typeof google === 'undefined' || !google.script || !google.script.run || !navigator.onLine) return;
+    function flushPins_(done) {
+      var pend = readJson(PINS_PENDING_KEY) || {}, left = 1;
+      var step = function () { if (--left === 0 && done) done(); };
+      if (typeof google === 'undefined' || !google.script || !google.script.run || !navigator.onLine) { step(); return; }
       Object.keys(pend).forEach(function (k) {
         var val = pend[k];
-        if (pinsInFlight[k] === val) return; // already sending this exact change
-        pinsInFlight[k] = val;
+        if (k in pinsInFlight) return; // one send at a time per exercise; a newer edit goes when this one is back
+        pinsInFlight[k] = val; left++;
         google.script.run
           .withSuccessHandler(function (r) {
-            if (pinsInFlight[k] === val) delete pinsInFlight[k];
-            if (!r || r.ok === false) return;
-            var cur = readJson(PINS_PENDING_KEY) || {};
-            if (cur[k] === val) { delete cur[k]; try { localStorage.setItem(PINS_PENDING_KEY, JSON.stringify(cur)); } catch (e) {} }
+            delete pinsInFlight[k];
+            if (r && r.ok !== false) {
+              var cur = readJson(PINS_PENDING_KEY) || {};
+              if (cur[k] === val) { delete cur[k]; try { localStorage.setItem(PINS_PENDING_KEY, JSON.stringify(cur)); } catch (e) {} }
+              else if (k in cur) flushPins_();
+            }
+            step();
           })
-          .withFailureHandler(function () { if (pinsInFlight[k] === val) delete pinsInFlight[k]; })
+          .withFailureHandler(function () { delete pinsInFlight[k]; step(); })
           .saveExercisePin(k, val);
       });
+      step();
     }
+    // A send that failed while online is retried when the app comes back to the front
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') flushPins_(); });
     function togglePin(idx) {
-      if (isLocked()) return;
+      if (isLocked() || state.sandbox) return; // practice mode never writes to the Sheet
       var ex = state.exercises[idx];
       ex.pinOpen = !ex.pinOpen;
       renderAll();
       if (ex.pinOpen) { var el = document.getElementById('pin-in-' + idx); if (el) el.focus(); }
     }
     function savePin(idx) {
-      if (isLocked()) return;
+      if (isLocked() || state.sandbox) return;
       var ex = state.exercises[idx], el = document.getElementById('pin-in-' + idx);
       var key = pinKey_(ex.name), val = el ? String(el.value).trim().slice(0, 240) : '';
+      pinsEdits++;
       if (val) pins[key] = val; else delete pins[key];
       writePins_();
       var pend = readJson(PINS_PENDING_KEY) || {};
@@ -1539,6 +1557,7 @@
       if (!state || state.sets.length === 0 || isUploading) return;
       if (state.locked) return;
       if (state.sandbox) {
+        hideUndo_();
         dismissRest();
         releaseWakeLock();
         state.sets = [];
@@ -1579,6 +1598,7 @@
         })
       };
 
+      hideUndo_();
       // Enqueue into persistent offline queue BEFORE attempting upload so bad gym signal never loses data
       enqueuePendingPayload(payload);
       dismissRest();
