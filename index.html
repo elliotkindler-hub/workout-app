@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <script src="https://js.sentry-cdn.com/89ad4d79b25357a565ca0110797208a1.min.js" crossorigin="anonymous"></script>
+  <script src="lock.js"></script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -94,6 +95,8 @@
   <section class="sheet" id="settings">
     <h1>Settings</h1>
     <p id="status">Connected to your Google Sheet.</p>
+    <button class="btn ghost" id="faceLock" hidden>Turn on Face ID lock</button>
+    <div class="msg" id="lockStatus"></div>
     <button class="btn ghost" id="openAdmin">TrueLift admin</button>
     <button class="btn ghost" id="reload">Reload app</button>
     <button class="btn ghost" id="changeCode">Change setup code</button>
@@ -214,6 +217,18 @@
       $('closeAdmin').addEventListener('click', function () { $('adminView').hidden = true; $('f-admin').removeAttribute('src'); });
       $('changeCode').addEventListener('click', function () { openSetup(true); });
       $('reload').addEventListener('click', function () { location.reload(); });
+      // Face ID lock (lock.js): on/off in Settings; turning it off asks for Face ID too
+      function lockLabel() { $('faceLock').textContent = window.waLock.enabled() ? 'Turn off Face ID lock' : 'Turn on Face ID lock'; }
+      if (window.waLock && window.waLock.supported()) { $('faceLock').hidden = false; lockLabel(); }
+      $('faceLock').addEventListener('click', function () {
+        var st = $('lockStatus'); st.className = 'msg'; st.textContent = '';
+        var on = window.waLock.enabled();
+        (on ? window.waLock.disable() : window.waLock.enable()).then(function (ok) {
+          lockLabel();
+          st.className = ok ? 'msg ok' : 'msg err';
+          st.textContent = ok ? (on ? 'Face ID lock is off.' : 'Face ID lock is on. The app asks for Face ID when you open it.') : 'Face ID did not confirm. Nothing changed.';
+        }, function (e) { st.className = 'msg err'; st.textContent = (e && /Safari/.test(e.message)) ? e.message : 'Face ID lock was not turned on.'; });
+      });
 
       if (window.waConfig.get()) startApp(); else openSetup(false);
 

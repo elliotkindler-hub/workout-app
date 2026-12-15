@@ -1,6 +1,12 @@
 /* Stand-in for Apps Script's google.script.run.
    Calls the Apps Script web app over HTTPS. The web app URL and key are not in
    this public code: they are saved on the phone from the one-time setup code. */
+// Face ID lock (lock.js) lives in the app shell: a page opened on its own goes through the shell so it can't skip the lock.
+(function () {
+  try {
+    if (window.top === window.self && localStorage.getItem('wa_lock_v1') && !/\/(index\.html)?$/.test(location.pathname)) location.replace('./');
+  } catch (e) {}
+})();
 (function () {
   var CFG_KEY = 'wa_cfg_v1';
 
