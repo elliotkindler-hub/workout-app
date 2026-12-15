@@ -1356,27 +1356,30 @@
        TrueLift's list to Elliot's home gym and preferences (no leg curl machine; he skips DB RDLs and Bulgarian
        split squats). Sets save as "<name> (swap)", which the planner ignores, so the original lift's target and
        history don't change. */
+    // First match wins, so specific names (split squat, rear delt fly, leg extension) come before broad ones.
     var SWAP_GROUPS_ = [
       { match: /leg curl|hamstring/i, options: ['Cable Leg Curl', 'Band Leg Curl', 'Slider Leg Curl', 'Swiss Ball Leg Curl'] },
-      { match: /squat|leg press|hack/i, options: ['Goblet Squat', 'Barbell Back Squat', 'Leg Press', 'Hack Squat', 'Split Squat'] },
-      { match: /deadlift|rdl|hinge|good morning|hip thrust|glute bridge/i, options: ['Hex Bar RDL', 'Romanian Deadlift', 'Hip Thrust', 'Glute Bridge', 'Cable Pull-Through'] },
+      { match: /lunge|split squat|step-?up/i, options: ['Reverse Lunge', 'Walking Lunge', 'Split Squat', 'Step-Up', 'Goblet Squat'] },
+      { match: /squat|leg press|hack|leg ext/i, options: ['Goblet Squat', 'Barbell Back Squat', 'Leg Press', 'Hack Squat', 'Split Squat'] },
+      { match: /deadlift|rdl|hinge|good morning|hip thrust|glute bridge|back ext|hyperext/i, options: ['Hex Bar RDL', 'Romanian Deadlift', 'Hip Thrust', 'Glute Bridge', 'Cable Pull-Through'] },
+      { match: /face pull|rear delt|reverse fly/i, options: ['Face Pull', 'Rear Delt Fly', 'Band Pull-Apart'] },
       { match: /bench|chest press|push-?up|fly|dip/i, options: ['Dumbbell Bench Press', 'Barbell Bench Press', 'Incline Dumbbell Press', 'Cable Chest Press', 'Push-Up'] },
       { match: /overhead|oh press|shoulder press|military|arnold/i, options: ['Seated Dumbbell Press', 'Barbell Overhead Press', 'Arnold Press', 'Landmine Press', 'Pike Push-Up'] },
       { match: /row/i, options: ['Seated Cable Row', 'One-Arm Dumbbell Row', 'Chest-Supported Row', 'Barbell Row', 'Band Row'] },
       { match: /pulldown|pull-?up|chin/i, options: ['Lat Pulldown', 'Close-Grip Pulldown', 'Assisted Pull-Up', 'Pull-Up', 'Single-Arm Cable Pulldown'] },
-      { match: /lunge|split squat|step-?up/i, options: ['Reverse Lunge', 'Walking Lunge', 'Split Squat', 'Step-Up', 'Goblet Squat'] },
       { match: /curl/i, options: ['Dumbbell Curl', 'Cable Curl', 'Hammer Curl', 'EZ-Bar Curl', 'Band Curl'] },
       { match: /tricep|pushdown|skull|extension/i, options: ['Cable Tricep Pushdown', 'Overhead Cable Extension', 'Dumbbell Skull Crusher', 'Close-Grip Push-Up', 'Bench Dip'] },
       { match: /calf/i, options: ['Standing Calf Raise', 'Seated Calf Raise', 'Single-Leg Calf Raise'] },
-      { match: /face pull|rear delt|reverse fly/i, options: ['Face Pull', 'Rear Delt Fly', 'Band Pull-Apart'] },
       { match: /lateral|raise/i, options: ['Dumbbell Lateral Raise', 'Cable Lateral Raise', 'Band Lateral Raise', 'Lean-Away Lateral Raise'] },
       { match: /plank|ab|core|crunch|pallof/i, options: ['Plank', 'Dead Bug', 'Pallof Press', 'Cable Crunch'] }
     ];
     function swapOptions_(name) {
+      // Skip options already taken by another swap today: two exercises can't share one name, or their sets would merge.
+      var taken = state.exercises.map(function (e) { return e.swappedFrom ? pinKey_(e.name).toLowerCase() : ''; });
       var g = null;
       for (var i = 0; i < SWAP_GROUPS_.length; i++) { if (SWAP_GROUPS_[i].match.test(name)) { g = SWAP_GROUPS_[i]; break; } }
       var opts = g ? g.options : ['Dumbbell variation', 'Cable variation', 'Band variation'];
-      return opts.filter(function (o) { return o.toLowerCase() !== String(name).toLowerCase(); }).slice(0, 5);
+      return opts.filter(function (o) { return o.toLowerCase() !== String(name).toLowerCase() && taken.indexOf(o.toLowerCase()) < 0; }).slice(0, 5);
     }
     function swapOrigOf_(ex) {
       return { name: ex.name, targetWeight: ex.targetWeight, targetReps: ex.targetReps, repsDisplay: ex.repsDisplay, cue: ex.cue, curWeight: ex.targetWeight, curReps: ex.targetReps };

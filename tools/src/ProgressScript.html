@@ -200,7 +200,8 @@
       }).join('');
     });
   }
-  function csvCell_(v) { var t = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+  // Text starting with = + - @ would run as a formula in Excel/Sheets; a leading ' keeps it as text (real numbers are left alone).
+  function csvCell_(v) { var t = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(t) && !/^[+-]?\d+(\.\d+)?$/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
   function buildSetsCsv_(sessions) {
     var rows = [['Date', 'Session #', 'Workout', 'Exercise', 'Set', 'Weight (lb)', 'Reps', 'RIR', 'Set type', 'Note']];
     sessions.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.n - b.n); }).forEach(function (s) {
@@ -208,6 +209,7 @@
     });
     return rows.map(function (r) { return r.map(csvCell_).join(','); }).join('\r\n') + '\r\n';
   }
+  function localYmd_(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function downloadSetsCsv() {
     var msg = document.getElementById('csvMsg'), btn = document.getElementById('csvBtn');
     if (btn) btn.disabled = true; if (msg) msg.textContent = 'Reading the Sheet...';
@@ -215,7 +217,7 @@
       if (btn) btn.disabled = false;
       if (!h) { if (msg) msg.textContent = err || 'Could not load sets.'; return; }
       var csv = buildSetsCsv_(h.sessions), n = csv.split('\r\n').length - 2;
-      var name = 'workout-sets-' + new Date().toISOString().slice(0, 10) + '.csv';
+      var name = 'workout-sets-' + localYmd_(new Date()) + '.csv';
       var blob = new Blob([csv], { type: 'text/csv' });
       var file = null; try { file = new File([blob], name, { type: 'text/csv' }); } catch (e) {}
       if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
