@@ -520,13 +520,13 @@
   function liftE1rmInner_(names, pick) {
     var pts = liftSeries[pick] || [];
     var first = pts[0], last = pts[pts.length - 1];
-    var change = pts.length > 1 ? (last.val - first.val) : 0;
+    var change = pts.length > 1 ? Math.round(last.val) - Math.round(first.val) : 0; // matches the rounded numbers shown
     return '<div class="card-lbl">ESTIMATED 1RM BY LIFT (LBS)</div>' +
       '<select class="month-select" aria-label="Lift" style="margin:8px 0;width:100%;" onchange="pickLiftE1rm(this.value)">' +
         names.map(function (n) { return '<option' + (n === pick ? ' selected' : '') + ' value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') +
       '</select>' +
       (pts.length > 1
-        ? '<div class="chart-wrap">' + buildLineSvg(pts, '#8f7bff', 0, 'lb') + '</div>' +
+        ? '<div class="chart-wrap">' + buildLineSvg(pts, '#8f7bff', 0, 'lb') + '<div class="chart-tooltip" aria-live="polite"></div></div>' +
           '<div class="card-sub">' + pts.length + ' sessions &middot; ' + fmtNum(first.val, 0) + ' &rarr; ' + fmtNum(last.val, 0) + ' lb (' + (change >= 0 ? '+' : '') + fmtNum(change, 0) + ')</div>'
         : '<div class="trend-msg">One session so far (' + fmtNum(pts[0] ? pts[0].val : 0, 0) + ' lb). The trend shows after the next one.</div>');
   }

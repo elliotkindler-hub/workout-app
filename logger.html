@@ -1221,9 +1221,19 @@
     function platesPerSide_(total, bar) {
       var side = Math.round(((Number(total) || 0) - bar) / 2 * 100) / 100;
       if (side < 0) return null;
+      // Fewest plates that make the side exactly (largest-first alone misses e.g. 20 = 10 + 10 when 15s are in the set).
+      // Counted in hundredths of a pound; ties go to the bigger plates.
+      var goal = Math.round(side * 100), set = plateSet.map(function (p) { return Math.round(p * 100); }).filter(function (p) { return p > 0; }).sort(function (a, b) { return b - a; });
+      if (!(goal <= 100000)) return null;
+      var n = [0], use = [0];
+      for (var w = 1; w <= goal; w++) {
+        n[w] = Infinity;
+        for (var i = 0; i < set.length; i++) { var r = w - set[i]; if (r >= 0 && n[r] + 1 < n[w]) { n[w] = n[r] + 1; use[w] = set[i]; } }
+      }
+      if (n[goal] === Infinity) return null;
       var out = [];
-      plateSet.slice().sort(function (a, b) { return b - a; }).forEach(function (p) { while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 100) / 100; } });
-      return side > 0.001 ? null : out;
+      for (var left = goal; left > 0; left -= use[left]) out.push(use[left] / 100);
+      return out.sort(function (a, b) { return b - a; });
     }
     function platesText_(name, weight) {
       var bar = barFor_(name);
@@ -1330,7 +1340,7 @@
     function setWeightManual(idx, val) {
       if (isLocked()) return;
       var n = parseFloat(val);
-      state.exercises[idx].curWeight = isNaN(n) ? 0 : Math.max(0, Math.round(n * 10) / 10);
+      state.exercises[idx].curWeight = isFinite(n) ? Math.min(2000, Math.max(0, Math.round(n * 10) / 10)) : 0;
       saveDraft();
       syncExerciseControls_(idx);
     }
@@ -1409,6 +1419,7 @@
     function hideUndo_() { var t = document.getElementById('undoToast'); if (t) t.classList.remove('show'); lastRemoved = null; }
     function undoRemoveSet() {
       // Only back onto an exercise that still has a card: after a swap or a reset the set would be saved but never shown
+      if (!state) { hideUndo_(); return; } // the session was closed while Undo was showing
       var gone = !lastRemoved || !state.exercises.some(function (e) { return e.name === lastRemoved.set.exercise; });
       if (gone || isUploading || isLocked() || lastRemoved.session !== state.sessionNumber) { hideUndo_(); return; }
       state.sets.splice(Math.min(lastRemoved.index, state.sets.length), 0, lastRemoved.set);

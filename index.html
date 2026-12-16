@@ -230,7 +230,8 @@
         }, function (e) { st.className = 'msg err'; st.textContent = (e && /Safari/.test(e.message)) ? e.message : 'Face ID lock was not turned on.'; });
       });
 
-      if (window.waConfig.get()) startApp(); else openSetup(false);
+      // With the Face ID lock on, nothing loads (and nothing is fetched from the Sheet) until it's unlocked
+      window.waLock.ready(function () { if (window.waConfig.get()) startApp(); else openSetup(false); });
 
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {

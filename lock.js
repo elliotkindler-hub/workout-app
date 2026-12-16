@@ -1,7 +1,8 @@
 /* Face ID lock for the app shell (index.html). Optional, turned on in Settings.
    Uses a passkey on this phone only as a gate: opening the app (or coming back after a minute away) asks for
    Face ID / Touch ID / the phone passcode before anything shows. Nothing leaves the phone. If Face ID can't be used,
-   "Reset this app" removes the saved setup code and the lock, so the setup code is needed again. */
+   "Reset this app" removes everything this app saved on the phone (setup code, cached data, admin link, lock), so the
+   setup code is needed again. Workouts that never reached the Sheet are kept until they upload. */
 (function () {
   var KEY = 'wa_lock_v1';
   var RELOCK_MS = 60000;
@@ -15,6 +16,17 @@
   function rand(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
   function b64(buf) { var s = ''; new Uint8Array(buf).forEach(function (c) { s += String.fromCharCode(c); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+
+  // Everything the app keeps on the phone, except sets still waiting to reach the Sheet (KEEP): without Face ID, Reset
+  // must not leave workout data, body data or the admin link behind for the pages to show.
+  var KEEP = ['elliot_workout_pending_v1', 'wa_pins_pending_v1'];
+  function wipe() {
+    try {
+      Object.keys(localStorage).forEach(function (k) { if (KEEP.indexOf(k) < 0) localStorage.removeItem(k); });
+    } catch (e) {}
+  }
+  function draft() { try { var d = JSON.parse(localStorage.getItem('elliot_workout_draft_v1') || 'null'); return !!(d && d.sets && d.sets.length); } catch (e) { return false; } }
+  function unsent() { try { return KEEP.some(function (k) { var v = localStorage.getItem(k); return v && v !== '[]' && v !== '{}' && v !== 'null'; }); } catch (e) { return false; } }
 
   var css = document.createElement('style');
   css.textContent = '#lock{position:fixed;inset:0;z-index:2147483000;background:#0b0e14;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:#e8ecf3;font:16px -apple-system,system-ui,sans-serif}' +
@@ -38,9 +50,8 @@
     document.body.appendChild(d);
     d.querySelector('#lockGo').addEventListener('click', function () { unlock(); });
     d.querySelector('#lockReset').addEventListener('click', function () {
-      if (!window.confirmReset) { window.confirmReset = true; d.querySelector('#lockMsg').textContent = 'Reset removes the setup code from this phone. Your Sheet is not touched. Tap again to reset.'; return; }
-      try { localStorage.removeItem('wa_cfg_v1'); } catch (e) {}
-      save(null);
+      if (!window.confirmReset) { window.confirmReset = true; d.querySelector('#lockMsg').textContent = 'Reset removes the setup code and saved data from this phone. Your Sheet is not touched.' + (unsent() ? ' Changes that have not uploaded yet are kept and sent after you set it up again.' : '') + (draft() ? ' The unfinished workout on this phone will be lost.' : '') + ' Tap again to reset.'; return; }
+      wipe();
       location.reload();
     });
     return d;
@@ -49,25 +60,35 @@
   function lock() {
     if (!load()) return;
     unlocked = false;
+    window.confirmReset = false;
     el();
     document.documentElement.classList.add('locked');
   }
 
+  // The app starts loading only after the first unlock (index.html waits on ready)
+  var waiting = [];
+  function opened() {
+    unlocked = true;
+    document.documentElement.classList.remove('locked');
+    waiting.splice(0).forEach(function (fn) { fn(); });
+  }
+  function ready(fn) { if (unlocked) fn(); else waiting.push(fn); }
+
   function unlock() {
     var cfg = load();
-    if (!cfg) { document.documentElement.classList.remove('locked'); unlocked = true; return Promise.resolve(true); }
+    if (!cfg) { opened(); return Promise.resolve(true); }
     if (busy) return Promise.resolve(false);
     busy = true;
     var msg = el().querySelector('#lockMsg');
-    return navigator.credentials.get({ publicKey: {
+    // Bad saved data or no passkey support throws right away: say so instead of getting stuck
+    return new Promise(function (done) { done(navigator.credentials.get({ publicKey: {
       challenge: rand(32), rpId: location.hostname, timeout: 60000, userVerification: 'required',
       allowCredentials: [{ type: 'public-key', id: unb64(cfg.id) }]
-    } }).then(function (c) {
+    } })); }).then(function (c) {
       busy = false;
       if (!c) throw new Error('none');
-      unlocked = true;
       window.confirmReset = false;
-      document.documentElement.classList.remove('locked');
+      opened();
       return true;
     }, function () {
       busy = false;
@@ -111,7 +132,7 @@
     }
   });
 
-  window.waLock = { enabled: function () { return !!load(); }, supported: supported, enable: enable, disable: disable, unlock: unlock };
+  window.waLock = { enabled: function () { return !!load(); }, supported: supported, enable: enable, disable: disable, unlock: unlock, ready: ready };
 
   if (load()) {
     var start = function () { lock(); unlock(); };

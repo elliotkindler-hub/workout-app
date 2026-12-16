@@ -4,7 +4,10 @@
 // Face ID lock (lock.js) lives in the app shell: a page opened on its own goes through the shell so it can't skip the lock.
 (function () {
   try {
-    if (window.top === window.self && localStorage.getItem('wa_lock_v1') && !/\/(index\.html)?$/.test(location.pathname)) location.replace('./');
+    if (window.top === window.self && localStorage.getItem('wa_lock_v1') && !/\/(index\.html)?$/.test(location.pathname)) {
+      document.documentElement.style.display = 'none'; // nothing shows while it redirects
+      location.replace('./');
+    }
   } catch (e) {}
 })();
 (function () {
