@@ -7,7 +7,20 @@
   var top = window;
   try { if (window.top && window.top.location.origin === location.origin) top = window.top; } catch (e) {}
   var N = top.Notification;
-  if (!('serviceWorker' in navigator) || !top.PushManager || !N) return;
+  // Say once per visit, during a rest, why no alert will come when you switch apps (permission is per web address,
+  // so moving the app to a new address turns alerts off until they are allowed again there)
+  var hinted = false;
+  function hint(text) {
+    if (hinted || typeof showBanner !== 'function') return;
+    var st = window.state;
+    if (!st || !st.restEndMs || st.locked || st.sandbox || st.restEndMs - Date.now() < 5000) return;
+    hinted = true;
+    showBanner('warn', text);
+  }
+  if (!('serviceWorker' in navigator) || !top.PushManager || !N) {
+    setInterval(function () { hint('Rest alerts in other apps need the Home Screen app: in Safari tap Share > Add to Home Screen, open it from there, then tap the bell in the rest bar.'); }, 1000);
+    return;
+  }
 
   var sub = null;        // this phone's push subscription, once allowed
   var sent = null;       // end time the server currently holds for this phone
@@ -84,6 +97,6 @@
   }
 
   connect().then(sync);
-  setInterval(function () { button(); if (!sub && N.permission === 'granted' && !busy) { busy = true; connect().then(function () { busy = false; }); } sync(); }, 500);
+  setInterval(function () { button(); if (N.permission === 'default') hint('Rest alerts are off on this phone. Tap the bell in the rest bar and Allow to get a notification when rest ends, even in another app.'); else if (N.permission === 'denied') hint('Notifications are blocked, so no rest alert comes while you are in another app. Turn them on in iPhone Settings > Notifications > Workouts.'); if (!sub && N.permission === 'granted' && !busy) { busy = true; connect().then(function () { busy = false; }); } sync(); }, 500);
   document.addEventListener('visibilitychange', sync);
 })();
