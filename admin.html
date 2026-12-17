@@ -117,6 +117,7 @@
 
   <script>
     (function () {
+      if (window.waRedirecting) return; // locked: api.js is sending this page to the lock screen
       var KEY = 'll_admin_v1';
       var $ = function (id) { return document.getElementById(id); };
       var NAMES = { production: 'Beta', staging: 'Test version', local: 'Local' };

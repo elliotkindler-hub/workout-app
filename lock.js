@@ -2,13 +2,14 @@
    Uses a passkey on this phone only as a gate: opening the app (or coming back after a minute away) asks for
    Face ID / Touch ID / the phone passcode before anything shows. Nothing leaves the phone. If Face ID can't be used,
    "Reset this app" removes everything this app saved on the phone (setup code, cached data, admin link, lock), so the
-   setup code is needed again. Workouts that never reached the Sheet are kept until they upload. */
+   setup code is needed again. Finished workouts that never reached the Sheet are kept until they upload; a workout still
+   in progress is not (the message says so). */
 (function () {
   var KEY = 'wa_lock_v1';
   var RELOCK_MS = 60000;
   var hiddenAt = 0;
   var unlocked = false;
-  var busy = false;
+  var busy = null; // the Face ID request in progress, if any
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} }
@@ -25,7 +26,14 @@
       Object.keys(localStorage).forEach(function (k) { if (KEEP.indexOf(k) < 0) localStorage.removeItem(k); });
     } catch (e) {}
   }
-  function draft() { try { var d = JSON.parse(localStorage.getItem('elliot_workout_draft_v1') || 'null'); return !!(d && d.sets && d.sets.length); } catch (e) { return false; } }
+  // A workout in progress; a finished one waiting to upload also leaves its draft behind, but that one is kept (KEEP)
+  function draft() {
+    try {
+      var d = JSON.parse(localStorage.getItem('elliot_workout_draft_v1') || 'null');
+      var queue = [].concat(JSON.parse(localStorage.getItem(KEEP[0]) || 'null') || []);
+      return !!(d && d.sets && d.sets.length) && !queue.some(function (q) { return q.sessionNumber != null && q.sessionNumber === d.sessionNumber; });
+    } catch (e) { return false; }
+  }
   function unsent() { try { return KEEP.some(function (k) { var v = localStorage.getItem(k); return v && v !== '[]' && v !== '{}' && v !== 'null'; }); } catch (e) { return false; } }
 
   var css = document.createElement('style');
@@ -48,7 +56,7 @@
     d.innerHTML = '<h1>Workouts is locked</h1><p id="lockMsg">Unlock with Face ID to see your data.</p>' +
       '<button id="lockGo">Unlock with Face ID</button><button class="ghost" id="lockReset">Can\'t use Face ID? Reset this app</button>';
     document.body.appendChild(d);
-    d.querySelector('#lockGo').addEventListener('click', function () { unlock(); });
+    d.querySelector('#lockGo').addEventListener('click', function () { unlock(true); });
     d.querySelector('#lockReset').addEventListener('click', function () {
       if (!window.confirmReset) { window.confirmReset = true; d.querySelector('#lockMsg').textContent = 'Reset removes the setup code and saved data from this phone. Your Sheet is not touched.' + (unsent() ? ' Changes that have not uploaded yet are kept and sent after you set it up again.' : '') + (draft() ? ' The unfinished workout on this phone will be lost.' : '') + ' Tap again to reset.'; return; }
       wipe();
@@ -69,29 +77,33 @@
   var waiting = [];
   function opened() {
     unlocked = true;
-    document.documentElement.classList.remove('locked');
+    // Still in the background: stay covered, the visibilitychange handler uncovers it
+    if (document.visibilityState !== 'hidden') document.documentElement.classList.remove('locked');
     waiting.splice(0).forEach(function (fn) { fn(); });
   }
   function ready(fn) { if (unlocked) fn(); else waiting.push(fn); }
 
-  function unlock() {
+  // again: the button was tapped, so a request that got stuck (it can hang for a minute) is dropped and asked anew
+  function unlock(again) {
+    window.confirmReset = false;
     var cfg = load();
     if (!cfg) { opened(); return Promise.resolve(true); }
-    if (busy) return Promise.resolve(false);
-    busy = true;
+    if (busy && !again) return Promise.resolve(false);
+    if (busy) busy.abort();
+    var mine = busy = new AbortController();
     var msg = el().querySelector('#lockMsg');
     // Bad saved data or no passkey support throws right away: say so instead of getting stuck
-    return new Promise(function (done) { done(navigator.credentials.get({ publicKey: {
+    return new Promise(function (done) { done(navigator.credentials.get({ signal: mine.signal, publicKey: {
       challenge: rand(32), rpId: location.hostname, timeout: 60000, userVerification: 'required',
       allowCredentials: [{ type: 'public-key', id: unb64(cfg.id) }]
     } })); }).then(function (c) {
-      busy = false;
+      if (busy === mine) busy = null;
       if (!c) throw new Error('none');
-      window.confirmReset = false;
       opened();
       return true;
     }, function () {
-      busy = false;
+      if (busy !== mine) return false; // replaced by a newer request
+      busy = null;
       msg.textContent = 'Face ID didn\'t unlock. Tap to try again.';
       return false;
     });

@@ -1,7 +1,7 @@
 /* Offline support: keeps the app's own files on the phone.
    Pages load from the network when online (so updates show up right away) and
    from this cache when offline. Calls to the Google Sheet are never cached. */
-var CACHE = 'workouts-v30';
+var CACHE = 'workouts-v31';
 var FILES = [
   './',
   'index.html',
@@ -38,11 +38,12 @@ self.addEventListener('fetch', function (e) {
     fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        // One copy per page: admin.html?t=… updates admin.html instead of adding a new entry each time
+        e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(req.url.split('?')[0], copy); }).catch(function () {}));
       }
       return res;
     }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || caches.match('index.html'); });
+      return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()); });
     })
   );
 });

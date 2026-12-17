@@ -1216,6 +1216,7 @@
     // Bar for each barbell lift (same bars as the ramp-up sets); dumbbell and machine lifts get no plate line.
     function barFor_(name) {
       var n = String(name || '');
+      if (/\bdip\b|\bhack\b/i.test(n)) return null; // bodyweight and machine, despite "bench" and "squat" in the name
       if (/goblet|dumbbell|\bdb\b|chest press|split|cable|pulldown|row|raise|curl|bridge|pushdown|press\s*\(swap\)/i.test(n) && !/barbell/i.test(n)) return null;
       if (/hex|trap bar|rdl|deadlift/i.test(n)) return 45;
       if (/squat|bench/i.test(n)) return 35;
@@ -1336,7 +1337,7 @@
       unlockAudio();
       var ex = state.exercises[idx];
       var delta = dir * weightStep;
-      ex.curWeight = Math.max(0, Math.round((Number(ex.curWeight || 0) + delta) * 10) / 10);
+      ex.curWeight = Math.min(2000, Math.max(0, Math.round((Number(ex.curWeight || 0) + delta) * 10) / 10));
       saveDraft();
       syncExerciseControls_(idx);
     }
@@ -1620,6 +1621,7 @@
       if (isLocked()) return;
       if (state && state.sandbox) { enterSandbox(); return; }
       if (!confirm('Clear all logged sets for this session on your phone?')) return;
+      hideUndo_(); // Undo would put a cleared set back while the session reloads
       localStorage.removeItem(DRAFT_KEY);
       dismissRest();
       releaseWakeLock();

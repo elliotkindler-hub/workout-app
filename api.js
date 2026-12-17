@@ -6,6 +6,7 @@
   try {
     if (window.top === window.self && localStorage.getItem('wa_lock_v1') && !/\/(index\.html)?$/.test(location.pathname)) {
       document.documentElement.style.display = 'none'; // nothing shows while it redirects
+      window.waRedirecting = true; // the page's scripts still run until it leaves: nothing may be fetched
       location.replace('./');
     }
   } catch (e) {}
@@ -38,6 +39,7 @@
   var REQUEST_TIMEOUT_MS = 25000;
 
   function call(fn, args) {
+    if (window.waRedirecting) return new Promise(function () {});
     var cfg = getConfig();
     if (!cfg || !cfg.u || !cfg.k) return Promise.reject(new Error('App is not set up yet.'));
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
