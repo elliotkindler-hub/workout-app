@@ -54,7 +54,7 @@
   function coachCard(c) {
   if (!c || c.cur == null) return '';
   var t = c.targets;
-  var h = '<div class="px-card"><div class="px-h"><div class="px-t">Coach - road to ' + c.goal + ' lb</div><div class="px-s">' + E(c.sex) + ', ' + c.age + ', 5 ft 6 in</div></div>';
+  var h = '<div class="px-card"><div class="px-h"><div class="px-t">Coach - road to ' + c.goal + ' lb</div><div class="px-s">' + E(c.sex) + ', ' + c.age + '</div></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span><span class="px-big">' + c.cur + '</span> lb now</span><span><span class="px-big">' + c.toGo + '</span> lb to go</span></div>';
   h += '<div class="px-bar"><i style="width:' + Math.max(2, c.pct) + '%"></i></div>';
   h += '<div class="px-s">' + c.pct + '% done since ' + c.start + ' lb on ' + E(c.startDate) + '. At ' + t.rate + ' lb/week you reach ' + c.goal + ' lb around ' + E(t.eta) + ' (' + t.weeks + ' weeks).</div>';
@@ -90,12 +90,13 @@
   if (!pts || !pts.length) return '';
   var W = 340, H = 180, pl = 30, pr = 10, pt = 10, pb = 20;
   var t0 = new Date(pts[0].date + 'T12:00:00').getTime(), t1 = new Date(pts[pts.length - 1].date + 'T12:00:00').getTime(); if (t1 === t0) t1 = t0 + 86400000;
-  var lo = goal - 3, hi = goal; pts.forEach(function (p) { if (p.weight > hi) hi = p.weight; if (p.weight < lo) lo = p.weight; }); hi = Math.ceil(hi + 2); lo = Math.floor(lo);
+  // No goal from the Sheet: no goal line, and the scale fits the weigh-ins (rule 6: goals come from the server)
+  var g = goal > 0, lo = g ? goal - 3 : Infinity, hi = g ? goal : -Infinity; pts.forEach(function (p) { if (p.weight > hi) hi = p.weight; if (p.weight < lo) lo = p.weight; }); hi = Math.ceil(hi + 2); lo = Math.floor(lo);
   function X(d) { return pl + (new Date(d + 'T12:00:00').getTime() - t0) / (t1 - t0) * (W - pl - pr); }
   function Y(w) { return pt + (hi - w) / (hi - lo) * (H - pt - pb); }
   var svg = '<svg class="px-svg tap-chart" viewBox="0 0 ' + W + ' ' + H + '">';
   [hi, Math.round((hi + lo) / 2), lo].forEach(function (v) { svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(255,255,255,.07)"/><text x="' + (pl - 4) + '" y="' + (Y(v) + 3) + '" fill="rgba(255,255,255,.55)" font-size="9" text-anchor="end">' + v + '</text>'; });
-  svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(goal) + '" y2="' + Y(goal) + '" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (W - pr) + '" y="' + (Y(goal) - 4) + '" fill="#4ade80" font-size="10" text-anchor="end">Goal ' + goal + ' lb</text>';
+  if (g) svg += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(goal) + '" y2="' + Y(goal) + '" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (W - pr) + '" y="' + (Y(goal) - 4) + '" fill="#4ade80" font-size="10" text-anchor="end">Goal ' + goal + ' lb</text>';
   var line = pts.map(function (p) { return X(p.date).toFixed(1) + ',' + Y(p.weight).toFixed(1); }).join(' ');
   svg += '<polyline points="' + line + '" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round"/>';
   pts.forEach(function (p) { svg += '<circle cx="' + X(p.date).toFixed(1) + '" cy="' + Y(p.weight).toFixed(1) + '" r="' + (pts.length > 40 ? 1.5 : 3) + '" fill="#60a5fa" data-cx="' + X(p.date).toFixed(1) + '" data-tip="' + E(p.date + ': ' + p.weight + ' lb') + '"/>'; });
@@ -114,7 +115,7 @@
   if (cm && PX.month !== cm && PX.loading !== '' && PX.loading !== cm) fetchX(cm);
   if (!PX.data || !PX.data.coach || root.querySelector('.loading')) return;
   var c = PX.data.coach, html = coachCard(c);
-  if (view() === 'alltime') html += weightCard(PX.data.weights, c.goal || 150);
+  if (view() === 'alltime') html += weightCard(PX.data.weights, c.goal);
   else if (PX.data.steps && (!cm || PX.data.steps.month === cm)) html += stepsCard(PX.data.steps);
   var wrap = document.createElement('div'); wrap.id = 'pxWrap'; wrap.innerHTML = html;
   root.insertBefore(wrap, root.firstChild);

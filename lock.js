@@ -59,6 +59,7 @@
     d.id = 'lock';
     d.setAttribute('role', 'dialog');
     d.setAttribute('aria-label', 'Locked');
+    d.setAttribute('aria-modal', 'true');
     d.innerHTML = '<h1>Workouts is locked</h1><p id="lockMsg">Unlock with Face ID to see your data.</p>' +
       '<button id="lockGo">Unlock with Face ID</button><button class="ghost" id="lockReset">Can\'t use Face ID? Reset this app</button>';
     document.body.appendChild(d);
@@ -71,12 +72,21 @@
     return d;
   }
 
+  // The pages stay visible under the cover, so they are also made inert and hidden from screen readers (review 2026-12-18)
+  function cover(on) {
+    document.documentElement.classList[on ? 'add' : 'remove']('locked');
+    var f = document.getElementById('frames');
+    if (!f) return;
+    f.inert = on;
+    if (on) f.setAttribute('aria-hidden', 'true'); else f.removeAttribute('aria-hidden');
+  }
+
   function lock() {
     if (!load()) return;
     unlocked = false;
     window.confirmReset = false;
     el();
-    document.documentElement.classList.add('locked');
+    cover(true);
   }
 
   // The app starts loading only after the first unlock (index.html waits on ready)
@@ -89,7 +99,7 @@
       });
     } catch (e) {}
   }
-  function uncover() { document.documentElement.classList.remove('locked'); resume(); }
+  function uncover() { cover(false); resume(); }
   function opened() {
     unlocked = true;
     // Still in the background: stay covered, the visibilitychange handler uncovers it
@@ -152,7 +162,7 @@
     if (!load()) return;
     if (document.visibilityState === 'hidden') {
       if (document.body) el(); // the cover must exist: the pages under it stay visible
-      document.documentElement.classList.add('locked'); // app switcher shows the lock screen, not your data
+      cover(true); // app switcher shows the lock screen, not your data
     } else if (fresh()) {
       opened();
     } else {

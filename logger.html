@@ -1246,6 +1246,8 @@
       var bar = barFor_(name);
       if (bar === null || !(Number(weight) > 0)) return '';
       var per = platesPerSide_(weight, bar);
+      // The plates must add back up to the weight entered (45.01 must not show as 5 per side = 45)
+      if (per !== null && Math.abs(bar + 2 * per.reduce(function (a, x) { return a + x; }, 0) - Number(weight)) > 0.005) per = null;
       if (per === null) return 'Can&rsquo;t load ' + weight + ' lb exactly with your plates (' + bar + ' lb bar)';
       return 'Per side: <b>' + (per.length ? per.join(' + ') : 'empty bar') + '</b> &middot; ' + bar + ' lb bar';
     }
@@ -1364,7 +1366,7 @@
     function setRepsManual(idx, val) {
       if (isLocked()) return;
       var n = parseInt(val, 10);
-      state.exercises[idx].curReps = isNaN(n) ? 1 : Math.max(1, n);
+      state.exercises[idx].curReps = isNaN(n) ? 1 : Math.min(999, Math.max(1, n));
       saveDraft();
       syncExerciseControls_(idx);
     }
@@ -2095,7 +2097,7 @@
     function resumeClocks() {
       if (tickTimer) clearInterval(tickTimer);
       tickTimer = setInterval(tickClocks, 250);
-      try { tickClocks(); } catch (e) {}
+      try { tickClocks(); } catch (e) { console.error('resumeClocks', e); }
       if (state && state.startIso && !state.endIso && document.visibilityState === 'visible') requestWakeLock();
     }
 
