@@ -1,18 +1,23 @@
 /* Face ID lock for the app shell (index.html). Optional, turned on in Settings.
-   Uses a passkey on this phone only as a gate: opening the app (or coming back after a minute away) asks for
-   Face ID / Touch ID / the phone passcode before anything shows. Nothing leaves the phone. If Face ID can't be used,
+   Uses a passkey on this phone only as a gate: opening the app (or coming back to it) asks for
+   Face ID / Touch ID / the phone passcode before anything shows. One unlock lasts 6 hours (Elliot, 2026-12-17), even if
+   the app is closed and reopened; after that the next open asks again. Nothing leaves the phone. If Face ID can't be used,
    "Reset this app" removes everything this app saved on the phone (setup code, cached data, admin link, lock), so the
    setup code is needed again. Finished workouts that never reached the Sheet are kept until they upload; a workout still
    in progress is not (the message says so). */
 (function () {
   var KEY = 'wa_lock_v1';
-  var RELOCK_MS = 60000;
-  var hiddenAt = 0;
+  var UNLOCK_KEY = 'wa_lock_until'; // when the last Face ID unlock runs out (ms)
+  var WINDOW_MS = 6 * 3600 * 1000;   // one unlock is good for 6 hours
   var unlocked = false;
   var busy = null; // the Face ID request in progress, if any
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} }
+  function fresh() {
+    try { var t = +localStorage.getItem(UNLOCK_KEY), now = Date.now(); return t > now && t - now <= WINDOW_MS; } catch (e) { return false; }
+  }
+  function stamp(on) { try { if (on) localStorage.setItem(UNLOCK_KEY, String(Date.now() + WINDOW_MS)); else localStorage.removeItem(UNLOCK_KEY); } catch (e) {} }
   function supported() { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); }
   function rand(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
   function b64(buf) { var s = ''; new Uint8Array(buf).forEach(function (c) { s += String.fromCharCode(c); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -45,7 +50,7 @@
   document.head.appendChild(css);
   // Cover the page before it paints when the lock is on. The pages (#frames) stay visible under the cover: hiding
   // them on iPhone left the logger's rest timer frozen after unlocking (2026-12-17); the cover alone hides them.
-  if (load()) document.documentElement.classList.add('locked');
+  if (load() && !fresh()) document.documentElement.classList.add('locked');
 
   function el() {
     var d = document.getElementById('lock');
@@ -109,6 +114,7 @@
     } })); }).then(function (c) {
       if (busy === mine) busy = null;
       if (!c) throw new Error('none');
+      stamp(true);
       opened();
       return true;
     }, function () {
@@ -131,6 +137,7 @@
     } }).then(function (c) {
       if (!c) throw new Error('Face ID was not set up.');
       save({ id: b64(c.rawId), on: new Date().toISOString() });
+      stamp(true);
       unlocked = true;
       return true;
     });
@@ -138,17 +145,16 @@
 
   function disable() {
     // Turning the lock off needs Face ID too
-    return unlock().then(function (ok) { if (ok) save(null); return ok; });
+    return unlock(true).then(function (ok) { if (ok) { save(null); stamp(false); } return ok; });
   }
 
   document.addEventListener('visibilitychange', function () {
     if (!load()) return;
     if (document.visibilityState === 'hidden') {
-      hiddenAt = Date.now();
       if (document.body) el(); // the cover must exist: the pages under it stay visible
       document.documentElement.classList.add('locked'); // app switcher shows the lock screen, not your data
-    } else if (unlocked && hiddenAt && Date.now() - hiddenAt < RELOCK_MS) {
-      uncover();
+    } else if (fresh()) {
+      opened();
     } else {
       lock();
       unlock();
@@ -157,7 +163,7 @@
 
   window.waLock = { enabled: function () { return !!load(); }, supported: supported, enable: enable, disable: disable, unlock: unlock, ready: ready };
 
-  if (load()) {
+  if (load() && !fresh()) {
     var start = function () { lock(); unlock(); };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   } else {
