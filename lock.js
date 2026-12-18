@@ -38,12 +38,13 @@
 
   var css = document.createElement('style');
   css.textContent = '#lock{position:fixed;inset:0;z-index:2147483000;background:#0b0e14;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:#e8ecf3;font:16px -apple-system,system-ui,sans-serif}' +
-    'html.locked #lock{display:flex}html.locked body>*:not(#lock){visibility:hidden}' +
+    'html.locked #lock{display:flex}html.locked body>*:not(#lock):not(#frames){visibility:hidden}' +
     '#lock h1{font-size:22px;margin:0}#lock p{margin:0;color:#9aa4b2;max-width:320px}' +
     '#lock button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px 22px;min-width:240px;background:#3b9eff;color:#fff}' +
     '#lock button.ghost{background:transparent;color:#9aa4b2;font-weight:500}';
   document.head.appendChild(css);
-  // Cover the page before it paints when the lock is on
+  // Cover the page before it paints when the lock is on. The pages (#frames) stay visible under the cover: hiding
+  // them on iPhone left the logger's rest timer frozen after unlocking (2026-12-17); the cover alone hides them.
   if (load()) document.documentElement.classList.add('locked');
 
   function el() {
@@ -75,10 +76,19 @@
 
   // The app starts loading only after the first unlock (index.html waits on ready)
   var waiting = [];
+  // Tell the pages they are back on screen so their clocks restart (rest timer)
+  function resume() {
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll('iframe'), function (f) {
+        try { if (f.contentWindow) f.contentWindow.postMessage({ type: 'wa_resume' }, location.origin); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+  function uncover() { document.documentElement.classList.remove('locked'); resume(); }
   function opened() {
     unlocked = true;
     // Still in the background: stay covered, the visibilitychange handler uncovers it
-    if (document.visibilityState !== 'hidden') document.documentElement.classList.remove('locked');
+    if (document.visibilityState !== 'hidden') uncover();
     waiting.splice(0).forEach(function (fn) { fn(); });
   }
   function ready(fn) { if (unlocked) fn(); else waiting.push(fn); }
@@ -135,9 +145,10 @@
     if (!load()) return;
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();
+      if (document.body) el(); // the cover must exist: the pages under it stay visible
       document.documentElement.classList.add('locked'); // app switcher shows the lock screen, not your data
     } else if (unlocked && hiddenAt && Date.now() - hiddenAt < RELOCK_MS) {
-      document.documentElement.classList.remove('locked');
+      uncover();
     } else {
       lock();
       unlock();

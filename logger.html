@@ -715,7 +715,13 @@
       renderPendingBanner();
       loadSessionFromServer(null);
       loadPins_();
-      tickTimer = setInterval(tickClocks, 250);
+      resumeClocks();
+      window.addEventListener('pageshow', resumeClocks);
+      window.addEventListener('focus', resumeClocks);
+      // The app shell says when it is back on screen (after the Face ID lock)
+      window.addEventListener('message', function(e) {
+        if (e.origin === location.origin && e.data && e.data.type === 'wa_resume') resumeClocks();
+      });
     });
 
     function updateNetStatus() {
@@ -2081,10 +2087,16 @@
     }
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible' && state && state.startIso) {
-        requestWakeLock();
-        tickClocks();
-      }
+      if (document.visibilityState === 'visible') resumeClocks();
+    }
+
+    // Restart the clock instead of trusting the old interval: on iPhone it can stay stopped after the app comes back
+    // (from another app, or after the Face ID lock), which froze the rest timer on screen.
+    function resumeClocks() {
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(tickClocks, 250);
+      try { tickClocks(); } catch (e) {}
+      if (state && state.startIso && !state.endIso && document.visibilityState === 'visible') requestWakeLock();
     }
 
     /* ==================== UTILS ==================== */
